@@ -28,6 +28,7 @@ Push these files to a repository, then choose **Settings > Pages > Deploy from a
 | Drop through girders | Left stick down | S |
 | Quick bar | Tap | 1 to 7, or the wheel |
 | Bag and crafting | Yellow button | E |
+| Full screen | Corner button, top right | Corner button, top right |
 | Repair kit | Tap it twice | Q |
 
 ## How co-op works
