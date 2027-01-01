@@ -1,5 +1,5 @@
 // The live world: tiles, walls, water and objects, with change tracking and save packing.
-import { W, H, A, B, TILES, WALLS, OBJ, SEA, natural, thin } from './data.js';
+import { W, H, A, B, TILES, WALLS, OBJ, SEA, natural, thin, flat, upright } from './data.js';
 import { generate, enrich } from './worldgen.js';
 export const CH = 16, CX = W / CH, CY = H / CH;
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -26,15 +26,17 @@ export class World {
   addObj(k, x, y, d, quiet) { const D = OBJ[k], i = y * W + x, o = { k, x, y, i, d: d || 0, v: (x * 7919 + y * 104729) % 997 / 997 }; if (!D || this.obj.has(i)) return null; const h = D.tree ? 2 + (o.d || 0) : D.h; o.h = h; for (let a = 0; a < D.w; a++) for (let b = 0; b < h; b++) if (x + a < W && y + b < H) this.occ[(y + b) * W + x + a] = i; this.obj.set(i, o); (this.byKind[k] ||= new Set()).add(o); this.mark(x, y); if (D.w > 1) this.mark(x + D.w - 1, y + 1); if (!quiet) { this.log?.ob.push([1, k, x, y, d || 0]); } this.ver++; this.onObj?.(o, true); return o; }
   removeObj(i) { const o = this.obj.get(i); if (!o) return null; const D = OBJ[o.k]; for (let a = 0; a < D.w; a++) for (let b = 0; b < o.h; b++) { const q = (o.y + b) * W + o.x + a; if (this.occ[q] === i) this.occ[q] = -1; } this.obj.delete(i); this.byKind[o.k]?.delete(o); this.mark(o.x, o.y); if (D.w > 1) this.mark(o.x + D.w - 1, o.y + 1); this.log?.ob.push([0, i]); this.ver++; this.onObj?.(o, false); return o; }
   fits(k, x, y) { // can this object stand here?
-    const D = OBJ[k], h = D.h; for (let a = 0; a < D.w; a++) { for (let b = 0; b < h; b++) if (this.t(x + a, y + b) || this.objAt(x + a, y + b)) { const o = this.objAt(x + a, y + b); if (this.t(x + a, y + b) || !OBJ[o.k].tiny) return false; } if (!D.any && (!this.t(x + a, y - 1) || thin(this.t(x + a, y - 1)))) return false; }
+    const D = OBJ[k], h = D.h; for (let a = 0; a < D.w; a++) { for (let b = 0; b < h; b++) if (this.t(x + a, y + b) || this.objAt(x + a, y + b)) { const o = this.objAt(x + a, y + b); if (this.t(x + a, y + b) || !OBJ[o.k].tiny) return false; } if (!D.any && (!this.t(x + a, y - 1) || upright(this.t(x + a, y - 1)))) return false; }
     if (k === 'sapling' && ![A.DUST, A.SOIL, A.SAND].includes(this.t(x, y - 1))) return false;
     return !D.any || !!(this.t(x, y - 1) || this.t(x, y + 1) || this.t(x - 1, y) || this.t(x + 1, y) || this.wl(x, y) || ['platform'].some(q => this.objAt(x - 1, y)?.k === q || this.objAt(x + 1, y)?.k === q));
   }
   // Is this exact point inside something solid? Thin walls and doors only fill the middle of their tile.
-  hitAt(px, py) { const x = Math.floor(px), y = Math.floor(py), t = this.t(x, y), m = Math.abs(px - x - .5); if (t) return !thin(t) || m < .16; const o = this.objAt(x, y); return !!(o && o.k === 'door' && !o.open && m < .14); }
+  hitAt(px, py) { const x = Math.floor(px), y = Math.floor(py), t = this.t(x, y), m = Math.abs(px - x - .5); if (t) return !thin(t) || (flat(t) ? py - y > .72 || (m < .16 && this.stub(x, y)) : m < .16); const o = this.objAt(x, y); return !!(o && o.k === 'door' && !o.open && m < .14); }
+  // Where a floor lies on top of a thin wall or door, the wall carries on up to meet it.
+  stub(x, y) { const b = this.t(x, y - 1); return upright(b) ? b : this.objAt(x, y - 1)?.k === 'door' ? -1 : 0; }
   // Looks over the room around a point: closed in, backdrop, door, light, table, chair.
   room(px, py) {
-    let x0 = Math.floor(px); const y0 = Math.floor(py), edge = x => thin(this.t(x, y0)) || this.objAt(x, y0)?.k === 'door'; if (edge(x0)) x0 += px - x0 < .5 ? -1 : 1; const seen = new Set(), q = [[x0, y0]], r = { closed: true, door: 0, light: 0, table: 0, chair: 0, size: 0 }; if (this.t(x0, y0) || !WALLS[this.wl(x0, y0)]?.built) return null;
+    let x0 = Math.floor(px); const y0 = Math.floor(py), edge = x => upright(this.t(x, y0)) || this.objAt(x, y0)?.k === 'door'; if (edge(x0)) x0 += px - x0 < .5 ? -1 : 1; const seen = new Set(), q = [[x0, y0]], r = { closed: true, door: 0, light: 0, table: 0, chair: 0, size: 0 }; if (this.t(x0, y0) || !WALLS[this.wl(x0, y0)]?.built) return null;
     while (q.length) { const [x, y] = q.pop(), k = y * W + x; if (seen.has(k)) continue; const t = this.t(x, y); if (t) { if (TILES[t].light) r.light = 1; continue; } const o = this.objAt(x, y); if (o) { if (o.k === 'door') { r.door = 1; continue; } if (/lamp|glow|rose/.test(o.k)) r.light = 1; if (o.k === 'table' || o.k === 'chair') r[o.k] = 1; } if (!WALLS[this.wl(x, y)]?.built) { r.closed = false; continue; } seen.add(k); if (seen.size > 320) { r.closed = false; break; } q.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]); }
     r.size = seen.size; r.key = Math.min(...seen); let y = y0; while (seen.has((y - 1) * W + x0)) y--; r.x = x0; r.y = y; let a = x0, b = x0; while (seen.has(y * W + a - 1)) a--; while (seen.has(y * W + b + 1)) b++; r.a = a; r.b = b; r.ok = !!(r.closed && r.door && r.light && r.table && r.chair && r.size > 11); return r;
   }

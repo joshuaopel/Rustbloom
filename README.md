@@ -43,6 +43,10 @@ While you hold a block, four tools appear: **Tap** places one, **Line** drags ou
 |---|---|---|---|---|---|---|---|
 | Strength | 25 | 40 | 100 | 150 | 300 | 550 | 900 |
 
+**Floors** are the same slabs lying flat, in the same seven materials and strengths. They work as floors, ceilings or paving set into the ground.
+
+The starter drill only reaches the tile next to you. Each better drill reaches one tile further, up to five.
+
 Damaged walls mend slowly, or quickly with a Mender in town. A closed room with a backdrop, a door, a light, a table and a chair counts as a home, where robots recharge fast.
 
 ## Townsfolk
