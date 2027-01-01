@@ -1,13 +1,13 @@
 // The live world: tiles, walls, water and objects, with change tracking and save packing.
-import { W, H, A, B, TILES, WALLS, OBJ, SEA } from './data.js';
-import { generate } from './worldgen.js';
+import { W, H, A, B, TILES, WALLS, OBJ, SEA, natural } from './data.js';
+import { generate, enrich } from './worldgen.js';
 export const CH = 16, CX = W / CH, CY = H / CH;
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(s); }, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const pipe = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(S)).arrayBuffer());
 
 export class World {
   constructor() { this.dirty = new Set(); this.tex = true; this.wdirty = true; this.log = null; this.onObj = null; this.ver = 0; }
-  adopt(g) { Object.assign(this, { tile: g.tile, wall: g.wall, water: g.water, top: g.top, spawn: g.spawn }); this.obj = new Map(); this.occ = new Int32Array(W * H).fill(-1); this.byKind = {}; for (const [k, x, y, d] of g.objs) this.addObj(k, x, y, d, true); this.all(); this.wet = new Set(); return this; }
+  adopt(g) { Object.assign(this, { tile: g.tile, wall: g.wall, water: g.water, top: g.top, spawn: g.spawn }); this.obj = new Map(); this.occ = new Int32Array(W * H).fill(-1); this.byKind = {}; for (const [k, x, y, d, s] of g.objs) { const o = this.addObj(k, x, y, d, true); if (o && s) o.s = s; } this.all(); this.wet = new Set(); return this; }
   static make(seed) { const w = new World(); w.seed = seed; w.time = .3; return w.adopt(generate(seed)); }
   all() { for (let i = 0; i < CX * CY; i++) this.dirty.add(i); this.tex = this.wdirty = true; }
   t(x, y) { return x < 0 || x >= W || y < 0 ? A.CORE : y >= H ? 0 : this.tile[y * W + x]; }
@@ -23,10 +23,11 @@ export class World {
   }
   // ---- objects
   objAt(x, y) { if (x < 0 || y < 0 || x >= W || y >= H) return null; const a = this.occ[y * W + x]; return a < 0 ? null : this.obj.get(a); }
-  addObj(k, x, y, d, quiet) { const D = OBJ[k], i = y * W + x, o = { k, x, y, i, d: d || 0, v: (x * 7919 + y * 104729) % 997 / 997 }; if (!D || this.obj.has(i)) return null; const h = k === 'tree' ? 2 + (o.d || 0) : D.h; o.h = h; for (let a = 0; a < D.w; a++) for (let b = 0; b < h; b++) if (x + a < W && y + b < H) this.occ[(y + b) * W + x + a] = i; this.obj.set(i, o); (this.byKind[k] ||= new Set()).add(o); this.mark(x, y); if (D.w > 1) this.mark(x + D.w - 1, y + 1); if (!quiet) { this.log?.ob.push([1, k, x, y, d || 0]); } this.ver++; this.onObj?.(o, true); return o; }
+  addObj(k, x, y, d, quiet) { const D = OBJ[k], i = y * W + x, o = { k, x, y, i, d: d || 0, v: (x * 7919 + y * 104729) % 997 / 997 }; if (!D || this.obj.has(i)) return null; const h = D.tree ? 2 + (o.d || 0) : D.h; o.h = h; for (let a = 0; a < D.w; a++) for (let b = 0; b < h; b++) if (x + a < W && y + b < H) this.occ[(y + b) * W + x + a] = i; this.obj.set(i, o); (this.byKind[k] ||= new Set()).add(o); this.mark(x, y); if (D.w > 1) this.mark(x + D.w - 1, y + 1); if (!quiet) { this.log?.ob.push([1, k, x, y, d || 0]); } this.ver++; this.onObj?.(o, true); return o; }
   removeObj(i) { const o = this.obj.get(i); if (!o) return null; const D = OBJ[o.k]; for (let a = 0; a < D.w; a++) for (let b = 0; b < o.h; b++) { const q = (o.y + b) * W + o.x + a; if (this.occ[q] === i) this.occ[q] = -1; } this.obj.delete(i); this.byKind[o.k]?.delete(o); this.mark(o.x, o.y); if (D.w > 1) this.mark(o.x + D.w - 1, o.y + 1); this.log?.ob.push([0, i]); this.ver++; this.onObj?.(o, false); return o; }
   fits(k, x, y) { // can this object stand here?
     const D = OBJ[k], h = D.h; for (let a = 0; a < D.w; a++) { for (let b = 0; b < h; b++) if (this.t(x + a, y + b) || this.objAt(x + a, y + b)) { const o = this.objAt(x + a, y + b); if (this.t(x + a, y + b) || !OBJ[o.k].tiny) return false; } if (!D.any && !this.t(x + a, y - 1)) return false; }
+    if (k === 'sapling' && ![A.DUST, A.SOIL, A.SAND].includes(this.t(x, y - 1))) return false;
     return !D.any || !!(this.t(x, y - 1) || this.t(x, y + 1) || this.t(x - 1, y) || this.t(x + 1, y) || this.wl(x, y) || ['platform'].some(q => this.objAt(x - 1, y)?.k === q || this.objAt(x + 1, y)?.k === q));
   }
   solidAt(x, y) { if (this.t(x, y)) return true; const o = this.objAt(x, y); return !!(o && o.k === 'door' && !o.open); }
@@ -44,12 +45,12 @@ export class World {
   }
   // ---- how alive the planet is: living columns on the surface
   // A column counts as alive with soil or open water on top, dead with bare ground, and not at all where there is only a shaft or a building.
-  col(x) { const t0 = this.top[x]; for (let y = Math.min(H - 2, t0 + 6); y > Math.max(3, t0 - 12); y--) { const i = y * W + x, t = this.tile[i]; if (this.water[i] > 2) return 1; if (t === A.SOIL) return 1; if (t === A.DUST || t === A.ICE || (t === A.ROCK && y > t0 - 3)) return 0; if (t && t < A.PLATE) return -1; } return -1; }
+  col(x) { const t0 = this.top[x]; for (let y = Math.min(H - 2, t0 + 6); y > Math.max(3, t0 - 12); y--) { const i = y * W + x, t = this.tile[i]; if (this.water[i] > 2) return 1; if (t === A.SOIL) return 1; if (t === A.DUST || t === A.ICE || t === A.SAND || t === A.CLAY || (t === A.ROCK && y > t0 - 3)) return 0; if (natural(t)) return -1; } return -1; }
   life() { let n = 0, m = 0; for (let x = 2; x < W - 2; x++) { const c = this.col(x); if (c >= 0) { m++; n += c; } } return m ? Math.min(100, n / m * 101.5) : 0; }
   lifeNear(x) { let n = 0, m = 0; for (let k = -12; k <= 12; k += 2) { const c = this.col(Math.min(W - 3, Math.max(2, Math.round(x + k)))); if (c >= 0) { m++; n += c; } } return m ? n / m : 0; }
   // ---- saving and sending
-  async pack() { const n = W * H, u = new Uint8Array(n * 3 + W * 2); u.set(this.tile); u.set(this.wall, n); u.set(this.water, n * 2); u.set(new Uint8Array(this.top.buffer.slice(0)), n * 3); return { v: 1, seed: this.seed, time: this.time, spawn: this.spawn, a: b64(await pipe(u, new CompressionStream('deflate-raw'))), o: [...this.obj.values()].map(o => o.d ? [o.k, o.x, o.y, o.d] : [o.k, o.x, o.y]) }; }
-  static async unpack(p) { const u = await pipe(unb64(p.a), new DecompressionStream('deflate-raw')), n = W * H, w = new World(); w.seed = p.seed; w.time = p.time; return w.adopt({ tile: u.slice(0, n), wall: u.slice(n, n * 2), water: u.slice(n * 2, n * 3), top: new Int16Array(u.slice(n * 3, n * 3 + W * 2).buffer), objs: p.o, spawn: p.spawn }); }
+  async pack() { const n = W * H, u = new Uint8Array(n * 3 + W * 2); u.set(this.tile); u.set(this.wall, n); u.set(this.water, n * 2); u.set(new Uint8Array(this.top.buffer.slice(0)), n * 3); return { v: 2, seed: this.seed, time: this.time, spawn: this.spawn, a: b64(await pipe(u, new CompressionStream('deflate-raw'))), o: [...this.obj.values()].map(o => o.s ? [o.k, o.x, o.y, o.d, o.s] : o.d ? [o.k, o.x, o.y, o.d] : [o.k, o.x, o.y]) }; }
+  static async unpack(p) { const u = await pipe(unb64(p.a), new DecompressionStream('deflate-raw')), n = W * H, w = new World(); w.seed = p.seed; w.time = p.time; const g = ({ tile: u.slice(0, n), wall: u.slice(n, n * 2), water: u.slice(n * 2, n * 3), top: new Int16Array(u.slice(n * 3, n * 3 + W * 2).buffer), objs: p.o, spawn: p.spawn }); return w.adopt(p.v >= 2 ? g : enrich(g, p.seed || 1)); }
 }
 
 // ---- light: colour and daylight spread through a window of tiles around the camera

@@ -1,7 +1,7 @@
 // The host's side of the world: physics for bodies, creatures, growth, turrets and the Wurm.
 import { W, H, SEA, A, B, TILES, WALLS, OBJ } from './data.js';
 export const KIND = {
-  gloop: { hp: 22, dmg: 9, w: .8, h: .68, loot: [['gel', 1, 2, 1], ['seed', 1, 1, .22]] }, mite: { hp: 30, dmg: 12, w: .8, h: .5, loot: [['copper', 1, 3, .6], ['iron', 1, 2, .35], ['gel', 1, 1, .3]] },
+  gloop: { hp: 22, dmg: 9, w: .8, h: .68, loot: [['gel', 1, 2, 1], ['seed', 1, 1, .15]] }, mite: { hp: 30, dmg: 12, w: .8, h: .5, loot: [['copper', 1, 3, .6], ['scrap', 1, 3, .5], ['iron', 1, 2, .3], ['gel', 1, 1, .3]] },
   flit: { hp: 18, dmg: 10, w: .5, h: .5, fly: 1, loot: [['cap', 1, 1, .5], ['seed', 1, 1, .3], ['gel', 1, 1, .3]] }, pip: { hp: 1e9, dmg: 0, w: .4, h: .5, pal: 1, loot: [] }, wurm: { hp: 560, dmg: 20, w: 1.4, h: 1.4, boss: 1, loot: [] },
 };
 export const overlap = (w, x, y, hw, h, robot) => { for (let j = Math.floor(y + .001); j <= Math.floor(y + h - .001); j++) for (let i = Math.floor(x - hw + .001); i <= Math.floor(x + hw - .001); i++) if (w.t(i, j)) return true; else { const o = w.objAt(i, j); if (o && o.k === 'door' && !(robot && o.open)) return true; } return false; };
@@ -64,11 +64,12 @@ export class Sim {
       const D = OBJ[k], Rm = D.r; o.rg = (o.rg || 1) + dt * (k === 'world' ? 3.2 : 1.15) / (1 + (o.rg || 1) / Rm * .8); if (o.rg > Rm) { if (!o.rest) { o.rest = 40; } o.rg = Rm; o.rest -= dt; if (o.rest <= 0) { o.rest = 0; o.rg = 1; } if (o.rest > 0) continue; }
       const cx = o.x + D.w / 2, cy = o.y + .5, r1 = o.rg, r0 = r1 - 1.3, ry = Math.min(Rm, 22);
       for (let y = Math.max(3, Math.floor(cy - Math.min(r1, ry))); y <= Math.min(H - 2, cy + Math.min(r1, ry)); y++) for (let x = Math.max(2, Math.floor(cx - r1)); x <= Math.min(W - 3, cx + r1); x++) { const d = Math.hypot(x + .5 - cx, y + .5 - cy); if (d > r1 || d < r0) continue; const i = y * W + x, t = w.tile[i], b = w.wall[i];
-        if (t === A.DUST || ((t === A.ROCK) && y >= w.top[x] - 1 && !w.tile[i + W])) w.set(i, A.SOIL, b === B.DUST ? B.SOIL : b); else if (b === B.DUST) w.set(i, t, B.SOIL); else if (t === A.ICE && y > w.top[x] - 2) { w.set(i, 0, b); w.setWater(i, 8); }
-        if (w.tile[i] === A.SOIL && !w.tile[i + W] && !w.objAt(x, y + 1) && !w.water[i + W] && y < H - 8) { const v = R(), sky = !w.wall[(y + 2) * W + x]; if (v < .2) w.addObj('flower', x, y + 1); else if (v < .33 && sky && ![-2, -1, 1, 2].some(q => /tree|sapling/.test(w.objAt(x + q, y + 1)?.k || ''))) w.addObj('sapling', x, y + 1); } }
+        if (t === A.DUST || ((t === A.SAND || t === A.CLAY) && !w.tile[i + W]) || ((t === A.ROCK) && y >= w.top[x] - 1 && !w.tile[i + W])) w.set(i, A.SOIL, b === B.DUST ? B.SOIL : b); else if (b === B.DUST) w.set(i, t, B.SOIL); else if (t === A.ICE && y > w.top[x] - 2) { w.set(i, 0, b); w.setWater(i, 8); }
+        { const u = w.obj.get(i + W); if (u && w.tile[i] === A.SOIL && /rtree|cactus/.test(u.k)) { w.removeObj(u.i); w.addObj('tree', x, y + 1, u.k === 'rtree' ? u.d : 0); } }
+        if (w.tile[i] === A.SOIL && !w.tile[i + W] && !w.objAt(x, y + 1) && !w.water[i + W] && y < H - 8) { const v = R(), sky = !w.wall[(y + 2) * W + x]; if (v < .2) w.addObj('flower', x, y + 1); else if (v < .33 && sky && ![-3, -2, -1, 1, 2, 3].some(q => /tree|sapling/.test(w.objAt(x + q, y + 1)?.k || ''))) w.addObj('sapling', x, y + 1); } }
     }
-    for (const o of [...(w.byKind.sapling || [])]) if (R() < dt * .03) { let h = 0; while (h < 6 && !w.t(o.x, o.y + h) && (h === 0 || !w.objAt(o.x, o.y + h))) h++; if (h >= 3) { w.removeObj(o.i); w.addObj('tree', o.x, o.y, Math.min(h - 3, Math.floor(R() * 2))); } }
-    for (const o of [...(w.byKind.tree || [])]) if (o.d < 3 && R() < dt * .006) { const y = o.y + o.h; if (!w.t(o.x, y) && !w.objAt(o.x, y)) { w.removeObj(o.i); w.addObj('tree', o.x, o.y, o.d + 1); } }
+    for (const o of [...(w.byKind.sapling || [])]) if (R() < dt * .03) { let h = 0; while (h < 6 && !w.t(o.x, o.y + h) && (h === 0 || !w.objAt(o.x, o.y + h))) h++; if (h >= 3) { w.removeObj(o.i); w.addObj(w.t(o.x, o.y - 1) === A.SOIL ? 'tree' : 'rtree', o.x, o.y, Math.min(h - 3, Math.floor(R() * 3))); } }
+    for (const o of [...(w.byKind.tree || []), ...(w.byKind.rtree || [])]) if (o.d < 3 && R() < dt * .006) { const y = o.y + o.h; if (!w.t(o.x, y) && !w.objAt(o.x, y)) { w.removeObj(o.i); w.addObj(o.k, o.x, o.y, o.d + 1); } }
   }
   state() { const q = v => Math.round(v * 50) / 50; return [...this.cr.values()].map(c => { const a = [c.id, c.k, q(c.x), q(c.y), q(c.vx), q(c.vy), c.dir, Math.round(c.hp / c.max * 100), c.v, (c.on ? 1 : 0) | (c.squat ? 2 : 0) | (c.hurt > 0 ? 4 : 0)]; if (c.seg) a.push(c.seg.flat().map(q)); return a; }); }
   flush() { const l = this.w.log; if (!l.ed.size && !l.wa.size && !l.ob.length) return null; const m = { k: 'lg', e: [...l.ed.values()].flat(), a: [...l.wa].flat(), o: l.ob }; l.ed.clear(); l.wa.clear(); l.ob = []; return m; }

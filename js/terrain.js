@@ -7,6 +7,7 @@ export const ZF = 0, ZM = -1.2, ZB = -2.3;          // front of the ground, back
 
 const fpars = /* glsl */`
 precision highp usampler2D; uniform usampler2D uTiles; uniform sampler2D uSol,uRockT,uSoftT; uniform vec3 uZone[15]; uniform float uLife; flat varying float vT;
+bool isNat(int i){ return i>0&&(i<12||(i>18&&i<22)); }
 float h21(vec2 p){ p=fract(p*vec2(127.31,311.77)); p+=dot(p,p+34.23); return fract(p.x*p.y); }
 uvec4 tl(ivec2 c){ return texelFetch(uTiles,clamp(c,ivec2(0),ivec2(${W - 1},${H - 1})),0); }
 void zone(vec2 p,out vec3 a,out vec3 b,out vec3 c){ float D=${SEA + 6}.-p.y+1.6*sin(p.x*.21)+.7*sin(p.x*.53+2.); float s[5]=float[5](-99.,24.,54.,86.,118.); a=uZone[0];b=uZone[1];c=uZone[2];
@@ -28,15 +29,19 @@ void ground(int id,vec2 p,vec2 cell,float topd,bool wall,inout vec3 al,inout flo
   else if(id==${A.WOOD}){ float rw=floor(p.y*2.), x=p.x+rw*.5, l=fract(p.y*2.); vec2 i=vec2(floor(x*.5),rw); float gr=texture2D(uSoftT,vec2(p.x*.05+h21(i),p.y*.9)).z, e=min(l,1.-l)*.5, ex=min(fract(x*.5),1.-fract(x*.5))*2.; al=mix(vec3(.50,.25,.11),vec3(.74,.43,.20),gr)*(.84+.3*h21(i)); float m=smoothstep(.0,.028,min(e,ex)); al*=.35+.65*m; n.y+=(l<.5?-1.:1.)*(1.-smoothstep(.0,.07,e))*.6; ro=.55; }
   else if(id==${A.PANEL}){ float e=min(q.x,q.y),k=smoothstep(.09,.12,e); al=mix(vec3(.5,.52,.6),vec3(1.,.95,.85),k); me=1.-k; ro=.25; em+=vec3(2.1,1.65,1.05)*k*(.85+.15*s.z); }
   else if(id==${A.RUIN}){ float e=min(q.x,q.y); al=mix(vec3(.13,.36,.33),vec3(.24,.52,.46),s.z)*(.45+.55*smoothstep(.0,.05,e)); ro=.34; me=.45; n+=(q.x<q.y?vec2(f.x<.5?-1.:1.,0.):vec2(0.,f.y<.5?-1.:1.))*(1.-smoothstep(.02,.09,e))*.7; vec2 g=abs(f-.5); float rg=abs(max(g.x,g.y)-.22), ln=step(.35,hs)*(1.-smoothstep(.018,.03,rg))*step(.25,fract(hs*7.)+step(.1,abs(f.x-.5))); em+=vec3(.08,.95,.75)*ln*(.55+.45*sin(uTime*1.2+hs*30.)); }
+  else if(id==${A.CLAY}){ float y=p.y*1.15+.22*sin(p.x*.8), i=floor(y); al=mix(vec3(.52,.20,.135),vec3(.64,.28,.19),h21(vec2(i,5.)))*(.82+.36*s.z); al=mix(al,vec3(.76,.42,.30),.5*(1.-smoothstep(.03,.07,abs(fract(y)-.5)))); n+=sn*.5; ro=.62; }
+  else if(id==${A.SAND}){ float w=sin(p.y*9.+sin(p.x*1.3)*1.6+s.z*3.); al=mix(vec3(.86,.60,.27),vec3(.98,.78,.44),.5+.35*w+.3*(s.z-.5)); al*=.93+.12*s.w; n.y+=cos(p.y*9.+sin(p.x*1.3)*1.6+s.z*3.)*.22; n+=sn*.25; ro=.95; }
+  else if(id==${A.ROOF}){ vec2 g=p*vec2(3.,3.); float rw=floor(g.y); g.x+=.5*mod(rw,2.); vec2 i=vec2(floor(g.x),rw),k=fract(g)-vec2(.5,0.); float h=h21(i+.7), sc=k.y-(.30-sqrt(max(0.,.25-k.x*k.x))*.62), lip=smoothstep(-.02,.05,sc); al=mix(vec3(.36,.06,.03),mix(vec3(.72,.16,.07),vec3(.92,.30,.14),h),lip); al*=mix(.45,1.,smoothstep(.0,.16,sc))*(1.-.3*smoothstep(.75,1.,k.y)); n+=vec2(k.x*1.2,.7-k.y*.9)*lip; ro=.45; }
+  else if(id==${A.SBRICK}){ vec2 g=p*vec2(1.,2.); float rw=floor(g.y); g.x+=.5*mod(rw,2.); vec2 i=vec2(floor(g.x),rw),k=fract(g),e=min(k,1.-k)/vec2(1.,2.); float d=min(e.x,e.y),h=h21(i+.9),m=smoothstep(.015,.035,d); al=mix(vec3(.20,.18,.24),mix(vec3(.40,.36,.47),vec3(.56,.51,.62),h)*(.86+.28*s.z),m); vec2 dn=e.x<e.y?vec2(k.x<.5?-1.:1.,0.):vec2(0.,k.y<.5?-1.:1.); n+=dn*(1.-smoothstep(.03,.085,d))*m*.8+sn*.25; ro=mix(.95,.6,m); }
   else { al=vec3(.5); }
   if(id==${A.SOIL}&&topd<.62){ float w=.26+.10*abs(sin(p.x*3.3))+.07*sin(p.x*7.7+cell.y), k=1.-smoothstep(w-.02,w+.02,topd); vec3 g=mix(vec3(.16,.46,.10),vec3(.50,.80,.16),.35+.65*s.z); if(wall) g=mix(vec3(.07,.34,.17),vec3(.20,.55,.22),s.z); al=mix(al*(.55+.45*smoothstep(w,w+.22,topd)),g,k); n=mix(n,sn*.5,k); ro=mix(ro,.68,k); }
-  if(id==${A.DUST}&&topd<.3){ float w=.13+.05*sin(p.x*2.6+1.); al=mix(al,mix(c,vec3(1.,.82,.62),.3),(1.-smoothstep(w-.03,w+.03,topd))*.75); }
+  if((id==${A.DUST}||id==${A.CLAY})&&topd<.3){ float w=.13+.05*sin(p.x*2.6+1.); al=mix(al,mix(c,vec3(1.,.82,.62),.3),(1.-smoothstep(w-.03,w+.03,topd))*.75); }
 }`;
 const color = /* glsl */`
   bool isW=vT>31.5; int id=int(mod(vT,32.)+.5); vec3 gn=normalize(vWN); vec2 inn=vW.xy-gn.xy*.12; ivec2 ce=ivec2(floor(inn)); vec2 pc=vW.xy-gn.xy*vW.z;
-  bool nat=id<12; if(nat){ vec2 w=inn+(vec2(texture2D(uSoftT,vW.xy*.09+.3).z,texture2D(uSoftT,vW.yx*.09+.71).z)-.5)*1.5; uvec4 k=tl(ivec2(floor(w))); int o=int(isW?k.g:k.r); ${/* wall ids map onto tile looks */''}
-    if(isW) o=o==${B.DUST}?${A.DUST}:o==${B.SOIL}?${A.SOIL}:o==${B.ROCK}?${A.ROCK}:o==${B.DEEP}?${A.DEEP}:o==${B.ICE}?${A.ICE}:0; if(o>=${A.COPPER}&&o<=${A.PRISM}) o=vW.y<78.?${A.DEEP}:${A.ROCK}; if(o>0&&o<12&&id!=${A.SOIL}&&o!=${A.SOIL}) id=o; }
-  if(id>=${A.COPPER}&&id<=${A.PRISM}) id=vW.y<78.?${A.DEEP}:${A.ROCK};
+  bool nat=isNat(id); if(nat){ vec2 w=inn+(vec2(texture2D(uSoftT,vW.xy*.09+.3).z,texture2D(uSoftT,vW.yx*.09+.71).z)-.5)*1.5; uvec4 k=tl(ivec2(floor(w))); int o=int(isW?k.g:k.r); ${/* wall ids map onto tile looks */''}
+    if(isW) o=o==${B.DUST}?${A.DUST}:o==${B.SOIL}?${A.SOIL}:o==${B.ROCK}?${A.ROCK}:o==${B.DEEP}?${A.DEEP}:o==${B.ICE}?${A.ICE}:0; if((o>=${A.COPPER}&&o<=${A.PRISM})||o==${A.COAL}) o=vW.y<78.?${A.DEEP}:${A.ROCK}; if(isNat(o)&&id!=${A.SOIL}&&o!=${A.SOIL}) id=o; }
+  if((id>=${A.COPPER}&&id<=${A.PRISM})||id==${A.COAL}) id=vW.y<78.?${A.DEEP}:${A.ROCK};
   uvec4 up=tl(ce+ivec2(0,1)); bool open=isW?up.g==0u:up.r==0u; float topd=open?(gn.y>.55?0.:float(ce.y)+1.-vW.y):9.;
   vec3 gA=vec3(1.),gE=vec3(0.); float gR=.8,gM=0.; vec2 gN=vec2(0.); ground(id,pc,vec2(ce)+(isW?vec2(40.,9.):vec2(0.)),topd,isW,gA,gR,gM,gN,gE);
   float gAO=1.; if(isW){ vec2 sz=vec2(${W}.,${H}.); float s=(texture2D(uSol,(vW.xy+vec2(-.3,.45))/sz).r+texture2D(uSol,(vW.xy+vec2(.35,.35))/sz).r+texture2D(uSol,(vW.xy+vec2(-.45,-.2))/sz).r+texture2D(uSol,(vW.xy+vec2(.25,-.4))/sz).r)*.25; gAO=mix(1.,.28,smoothstep(.0,.8,s)); float gy=dot(gA,vec3(.3,.5,.2)); if(nat){ float gr=step(topd,.5)*float(id==2); gA=mix(mix(vec3(gy),gA,.8)*.30,gA*.62,gr); gN*=.45; } else { gA*=.55; gN*=.8; } gE*=.4; gR=min(1.,gR+.15); } else { gAO=mix(.45,1.,smoothstep(-1.2,-.35,vW.z)); if(nat){ float rim=smoothstep(.98,.80,gn.z)*smoothstep(-.3,-.02,vW.z); gA=mix(gA,gA*1.5+.05,rim*.75); } }
@@ -50,7 +55,7 @@ export const glassMat = patch(new THREE.MeshStandardMaterial({ color: '#c9f4ff',
 const hash = (x, y, k) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + k * 1274126177 | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
 const ARC = 5, profile = b => [[0, -b, 1, 0], [b * .29, -b * .29, .72, .72], [b, 0, 0, 1]]; // inset, z, sideways, forward
 const BEV = { nat: profile(.17), built: profile(.05) };
-const look = [0, A.DUST, A.SOIL, A.ROCK, A.DEEP, A.ICE, A.PLATE, A.BRICK, A.WOOD, A.GLASS, A.RUIN]; // wall id to tile look
+const look = [0, A.DUST, A.SOIL, A.ROCK, A.DEEP, A.ICE, A.PLATE, A.BRICK, A.WOOD, A.GLASS, A.RUIN, A.SBRICK]; // wall id to tile look
 
 class Buf { constructor() { this.p = []; this.n = []; this.t = []; this.i = []; } get c() { return this.p.length / 3; }
   v(x, y, z, a, b, c, t) { this.p.push(x, y, z); this.n.push(a, b, c); this.t.push(t); return this.p.length / 3 - 1; }

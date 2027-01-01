@@ -1,5 +1,5 @@
 // Builds a planet from a seed. Returns flat arrays plus a list of objects.
-import { W, H, SEA, A, B } from './data.js';
+import { W, H, SEA, A, B, TILES, WALLS, natural, ground } from './data.js';
 export function rng(seed) { let s = seed >>> 0 || 1; return () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
 export function noise(seed) {
   const h = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(seed, 2147483647 ^ 91138233) | 0; n = Math.imul(n ^ n >>> 13, 1274126177); return ((n ^ n >>> 16) >>> 0) / 4294967296; };
@@ -51,5 +51,25 @@ export function generate(seed) {
   for (const s of [-13, 12]) { const x = mid + s; objs.push(['pod', x, top[x] + 1]); } // the first beacon is free if you look around
   for (let x = mid - 4; x < mid + 6; x++) { for (let y = top[x] - 2; y <= SEA + 1; y++) if (!at(x, y)) put(x, y, A.DUST); for (let y = SEA + 2; y < SEA + 8; y++) tile[y * W + x] = A.AIR; }
   objs.push(['lander', mid - 1, SEA + 2]);
-  return { tile, wall, water, objs, top, spawn: [mid + 4.5, SEA + 2.2] };
+  return enrich({ tile, wall, water, objs, top, spawn: [mid + 4.5, SEA + 2.2] }, seed);
+}
+// Trees, bushes, scrap, clay, sand and coal. Leaves room around anything a player has built.
+export function enrich(g, seed) {
+  const { tile, wall, water, objs, top } = g, R = rng(seed ^ 0x5bd1e995), N = noise(seed + 77 & 0xffff), mid = W >> 1, int = (a, b) => a + Math.floor(R() * (b - a + 1)), keep = new Uint8Array(W * H), taken = new Set();
+  const guard = (x, y, r) => { for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { const a = x + i, b = y + j; if (a >= 0 && b >= 0 && a < W && b < H) keep[b * W + a] = 1; } };
+  for (let i = 0; i < tile.length; i++) if ((tile[i] && TILES[tile[i]].built && tile[i] !== A.RUIN) || (wall[i] && WALLS[wall[i]].built && wall[i] !== B.RUIN)) guard(i % W, (i / W) | 0, 3);
+  for (const [k, x, y] of objs) { for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) taken.add((y + b) * W + x + a); if (k === 'lander') { for (let a = -1; a < 7; a++) for (let b = 0; b < 4; b++) taken.add((y + b) * W + x + a); } else if (!/cap|shard|pod|chest|flower|glow/.test(k)) guard(x, y, 3); }
+  const blob = (t, count, lo, hi, size, on) => { for (let n = 0; n < count; n++) { let x = int(4, W - 5), y = int(lo, hi); if (y > top[x] - 1) y = top[x] - int(1, 10); const s = int(size[0], size[1]); for (let k = 0; k < s; k++) { if (x > 2 && x < W - 3 && y > 4 && y < H) { const i = y * W + x; if (!keep[i] && on.includes(tile[i])) tile[i] = t; } const q = R(); if (q < .32) x++; else if (q < .64) x--; else if (q < .82) y++; else y--; } } };
+  for (let x = 3; x < W - 3; x++) { if (N.n2(x / 34, 9.5) < .34 || Math.abs(x - mid) < 20) continue; for (let y = top[x] - 5 - Math.round(N.n2(x / 7, 3.5) * 2); y <= top[x]; y++) { const i = y * W + x; if (!keep[i] && tile[i] === A.DUST) tile[i] = A.SAND; } } // dune fields
+  blob(A.CLAY, 95, 108, 152, [10, 26], [A.DUST, A.ROCK]); blob(A.SAND, 40, 90, 148, [10, 24], [A.DUST, A.ROCK]); blob(A.COAL, 210, 52, 151, [4, 10], [A.DUST, A.ROCK]);
+  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { let x = mid + s * (8 + k * 6), y = top[x] - 5 - k; for (let q = 0; q < 4; q++) { const i = y * W + x; if (!keep[i] && (tile[i] === A.DUST || tile[i] === A.ROCK)) tile[i] = k % 2 ? A.CLAY : A.COAL; x += (q + 1) % 2; y -= q % 2; } }
+  // ---- what grows and lies on the surface
+  let gap = 0; for (let x = 4; x < W - 4; x++) {
+    let y = Math.min(H - 8, top[x] + 7); while (y > top[x] - 9 && !tile[y * W + x]) y--; const t = tile[y * W + x], i = (y + 1) * W + x; gap--; if (!ground(t) || water[i] || keep[i] || taken.has(i) || tile[i]) continue; const r = R(), d = Math.abs(x - mid), wood = N.n2(x / 21, 31.5);
+    const room = h => { for (let b = 1; b <= h; b++) if (tile[(y + b) * W + x] || taken.has((y + b) * W + x)) return false; return true; }; let k = null, v = 0;
+    if (gap <= 0 && room(5) && d > 5 && t !== A.SAND && r < (wood > -.05 || d < 34 ? .74 : .2)) { k = t === A.SOIL ? 'tree' : 'rtree'; v = int(0, 3); gap = int(3, 6); } else if (t === A.SAND && gap <= 0 && r < .22 && room(2)) { k = 'cactus'; gap = 4; } else if (gap !== 2 && r > .86 && d > 4) k = R() < .62 ? 'bush' : 'scrap';
+    if (k) { objs.push(v ? [k, x, y + 1, v] : [k, x, y + 1]); taken.add(i); }
+  }
+  for (let n = 0; n < 1500; n++) { const x = int(5, W - 6), y = int(8, 140), i = y * W + x; if (tile[i] || !natural(tile[i - W]) || water[i] || taken.has(i) || keep[i] || !wall[i] || WALLS[wall[i]].built) continue; objs.push([R() < .7 ? 'scrap' : 'bush', x, y]); taken.add(i); if (n > 1100) break; }
+  return g;
 }

@@ -24,12 +24,20 @@ Push these files to a repository, then choose **Settings > Pages > Deploy from a
 |---|---|---|
 | Move | Left stick | A and D |
 | Jump, hold to fly | Arrow button | Space |
-| Dig, build, attack | Right stick, or tap the ground | Aim and click |
+| Dig, chop, attack | Right stick, or tap | Aim and click |
+| Build | Tap or drag on the screen | Click or drag. B changes the tool, right-click takes back |
+| Open lockers and stations | Green button | F |
 | Drop through girders | Left stick down | S |
 | Quick bar | Tap | 1 to 7, or the wheel |
 | Bag and crafting | Yellow button | E |
 | Full screen | Corner button, top right | Corner button, top right |
 | Repair kit | Tap it twice | Q |
+
+## Gathering and building
+
+Chop rust trees for wood and sap, cut bushes and cactus for fiber, pick up scrap, and dig rock, clay, sand, coal and ore. A Workbench opens the first recipes, a Smelter turns ore into bars, clay into brick and sand into glass, and a Fabricator makes machines and gear.
+
+While you hold a block, four tools appear: **Tap** places one, **Line** drags out a floor or wall, **Room** drags out a whole room with a back wall and a door if you carry them, and **Take** removes things. A closed room with built walls behind it, a door, a light, a table and a chair counts as a home, where robots recharge fast.
 
 ## How co-op works
 
