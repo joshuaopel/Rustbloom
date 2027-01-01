@@ -1,7 +1,7 @@
 // Every prop is built here from smooth, bevelled forms. No model files.
 import * as THREE from './three.js';
 import { M, patch } from './shade.js';
-import { ITEMS, TILES, A, SHELLS } from './data.js';
+import { ITEMS, TILES, A, SHELLS, FOLK } from './data.js';
 export { M };
 const V = THREE.Vector3, C = THREE.Color, TAU = Math.PI * 2;
 
@@ -54,7 +54,7 @@ export const gearGeo = (R, n, hole) => { const s = new THREE.Shape(), h = R * .2
 // ---- the robot ---------------------------------------------------------------
 const TOP = [[0, .37], [.13, .36], [.26, .29], [.345, .15], [.37, 0], [.365, -.06]], LOW = [[.365, -.115], [.355, -.17], [.30, -.28], [.19, -.355], [0, -.375]];
 export function makeBot(look = 0) {
-  const [top, low, eye] = SHELLS[look % SHELLS.length], root = new THREE.Group(), flip = new THREE.Group(), body = new THREE.Group(); root.add(flip); flip.add(body); body.position.y = .56;
+  const [top, low, eye] = Array.isArray(look) ? look : SHELLS[look % SHELLS.length], root = new THREE.Group(), flip = new THREE.Group(), body = new THREE.Group(); root.add(flip); flip.add(body); body.position.y = .56;
   const g = new Kit().add(lathe(TOP), top).add(lathe(LOW), low), m = new Kit();
   for (const s of [-1, 1]) { g.add(cyl(.09, .09, .08), low, s * .375, .03, 0, { rz: Math.PI / 2 }); m.add(cyl(.055, .055, .03), '#e9a93a', s * .425, .03, 0, { rz: Math.PI / 2 }); }
   m.add(new THREE.TorusGeometry(.366, .028, 12, 40), '#e9a93a', 0, -.087, 0, { rx: Math.PI / 2 }).add(cyl(.07, .1, .06), '#e9a93a', 0, .38, 0).add(cyl(.016, .016, .12, 10), '#9aa3bd', 0, .44, 0);
@@ -135,11 +135,28 @@ export const BEASTS = {
     for (let i = 1; i < 14; i++) { const s = 1 - i * .045, q = group(new Kit().add(lathe([[.5, -.5], [.72, -.3], [.78, 0], [.7, .3], [.46, .48]], 30), i % 2 ? '#fff0d8' : '#ff8a5c', 0, 0, 0, { rz: -Math.PI / 2, s }).mesh(M.gloss), new Kit().add(new THREE.TorusGeometry(.6, .06, 10, 36), hdr('#ff9a3a', 1.5), .42 * s, 0, 0, { ry: Math.PI / 2, s }).mesh(M.glow)); seg.push(q); } g.add(...seg); return { g: shade(g), seg, tick() { } }; },
 };
 
+// Townsfolk are robots too, each with a hat for the job.
+const HATS = {
+  trader: () => [new Kit().add(lathe([[0, .30], [.13, .29], [.215, .22], [.235, .1], [.235, .0]], 36), '#3b2f4f', 0, .27, 0).add(lathe([[.235, .0], [.36, .0], [.385, .035], [.37, .05], [.36, .025], [.23, .03]].reverse(), 40), '#3b2f4f', 0, .27, 0).add(cyl(.242, .242, .06, 36), '#ff6240', 0, .325, 0)],
+  mender: () => [new Kit().add(lathe([[0, .22], [.2, .2], [.3, .1], [.31, 0]], 36), '#ffffff', 0, .24, 0).add(cyl(.315, .315, .05, 36), '#e0473f', 0, .26, 0).add(rbox(.16, .05, .03, .012), '#e0473f', 0, .37, .25, { rx: -.5 }).add(rbox(.05, .16, .03, .012), '#e0473f', 0, .37, .25, { rx: -.5 })],
+  gardener: () => [new Kit().add(lathe([[0, .22], [.14, .21], [.2, .1], [.21, 0]], 30), '#e9c06a', 0, .29, 0).add(lathe([[.2, .03], [.44, -.035], [.45, 0], [.2, .05]], 40), '#f2cf84', 0, .28, 0).add(cyl(.212, .214, .05, 30), '#4c7a35', 0, .33, 0).add(sph(.05, 12, 8), '#ffd25a', .15, .36, .17), new Kit()],
+  miner: () => [new Kit().add(lathe([[0, .2], [.17, .18], [.29, .08], [.31, -.01]], 34), '#ffd34d', 0, .25, 0).add(rbox(.66, .035, .3, .016), '#ffd34d', 0, .25, .14).add(cyl(.085, .095, .08, 20), '#6b4a3b', 0, .35, .26, { rx: Math.PI / 2 }), new Kit().add(cyl(.065, .065, .03, 20), hdr('#fff1b8', 2.4), 0, .35, .31, { rx: Math.PI / 2 })],
+  builder: () => [new Kit().add(lathe([[0, .21], [.17, .19], [.29, .09], [.31, -.01]], 34), '#ff8a2a', 0, .25, 0).add(rbox(.07, .07, .5, .03), '#ffb35a', 0, .43, 0).add(lathe([[.3, -.01], [.385, -.02], [.385, .015], [.3, .03]], 36), '#ff8a2a', 0, .25, 0)],
+};
+function folk(k) {
+  const F = FOLK[k], b = makeBot(F.c), [hat, lit] = HATS[k](); b.body.add(hat.mesh(M.gloss)); if (lit?.l.length) b.body.add(lit.mesh(M.glow)); b.bulb.visible = false; const q = itemModel(F.held); q.scale.multiplyScalar(F.held === 'drill1' ? .3 : .34); q.position.set(.16, .05, .05); b.slot.add(q); shade(b.root); let w = 0, bl = 1 + Math.random() * 3;
+  return { g: group(b.root), tick(t, c) { const s = Math.min(1, Math.abs(c.vx) / 1.5); w += Math.abs(c.vx) * .016 * 3.4; b.flip.rotation.y += ((c.dir > 0 ? .55 : -.55) - b.flip.rotation.y) * .12; b.body.position.y = .56 + Math.abs(Math.sin(w)) * .05 * s + Math.sin(t * 2.2 + c.id) * .014; b.body.rotation.z = Math.sin(t * 1.3 + c.id) * .025; b.feet.forEach((f, i) => { f.position.z = Math.sin(w + i * Math.PI) * .18 * s; f.position.y = Math.max(0, Math.cos(w + i * Math.PI)) * .11 * s; }); b.off.position.y = .44 + Math.sin(t * 2.2 + c.id) * .02; const a = c.dir > 0 ? -.3 : Math.PI + .3; b.arm.rotation.z += Math.atan2(Math.sin(a - b.arm.rotation.z), Math.cos(a - b.arm.rotation.z)) * .15; b.held.scale.y = c.dir < 0 ? -1 : 1; bl -= .016; if (bl < -.12) bl = 1.5 + Math.random() * 3; b.eyes.scale.y = bl < 0 ? .12 : 1; } };
+}
+for (const k in FOLK) BEASTS[k] = () => folk(k);
+
 // ---- little icons for the bag, all drawn in one go ----------------------------
+const SLAB = { wwood: ['#c98d57', '#8a5230', 'gloss'], wstone: ['#a79fb8', '#6f6785', 'gloss'], wbrick: ['#d0613c', '#8f86a2', 'gloss'], wglass: ['#c9f6ff', '#dfe6f5', 'glass'], wiron: ['#cdd8ee', '#8f9cb8', 'metal'], wcob: ['#4f7dff', '#cdd8ee', 'metal'], wprism: ['#ff7ae8', '#cdd8ee', 'crys'] };
 const BLOCK = { clay: ['#c0705a', '#dc9078'], sand: ['#f2cc84', '#ffe6b0'], roof: ['#a83c26', '#e8623c'], sbrick: ['#8f86a2', '#b3aac4'], sbrickw: ['#665e78', '#847b98'], dust: ['#ef8a52', '#ffbf85'], soil: ['#6a3a22', '#7fcf4a'], rock: ['#8d7b9c', '#a899b8'], ice: ['#a8ecff', '#ffffff'], brick: ['#d0613c', '#e88a5f'], plate: ['#cdd8ee', '#ffffff'], wood: ['#c07c46', '#dd9f62'], glass: ['#c9f6ff', '#ffffff'], gilt: ['#ffc23d', '#ffe08a'], panel: ['#ffe9b8', '#ffffff'], ruin: ['#4fa595', '#8ff5dd'], brickw: ['#8f4630', '#b06048'], platew: ['#8a96b0', '#aab6d0'], woodw: ['#8a5630', '#a87448'], glassw: ['#9fd8ea', '#d5fbff'] };
 const MAT = { copper: '#ff9050', iron: '#e3e9f6', cobalt: '#4f7dff', gold: '#ffc93d' };
 export function itemModel(id) {
   const I = ITEMS[id], g = new THREE.Group();
+  if (id.startsWith('f_')) { const b = folk(id.slice(2)); b.tick(1, { vx: 0, dir: 1, id: 1 }); b.g.scale.setScalar(1.12); b.g.position.set(0, -.62, 0); return group(b.g); }
+  if (SLAB[id]) { const [a, b, m] = SLAB[id], k = new Kit().add(rbox(.24, .96, .86, .05), a), t = new Kit().add(rbox(.36, .12, .94, .04), b, 0, .5, 0).add(rbox(.36, .12, .94, .04), b, 0, -.5, 0); if (id === 'wwood' || id === 'wcob') for (const y of [-.24, 0, .24]) t.add(rbox(.26, .03, .88, .01), b, 0, y, 0); if (id === 'wbrick' || id === 'wstone') for (const [y, z] of [[.3, .2], [.3, -.2], [.1, 0], [-.1, .22], [-.1, -.22], [-.3, 0]]) t.add(rbox(.28, .14, .3, .03), id === 'wbrick' ? '#e88a5f' : '#bdb5cc', 0, y, z); const q = group(k.mesh(M[m]), t.mesh(m === 'metal' || m === 'glass' || m === 'crys' ? M.metal : M.gloss)); q.rotation.y = .95; return group(q); }
   if (BLOCK[id]) { const [a, b] = BLOCK[id], wall = I.kind === 'wall', mat = /plate|gilt/.test(id) ? M.metal : /ice|glass/.test(id) ? M.glass : M.gloss, k = new Kit(), d = wall ? .22 : .9; k.add(rbox(.9, .9, d, .14), a); const t = new Kit(); if (id === 'soil') t.add(rbox(.96, .28, d + .06, .12), b, 0, .34, 0); else if (id === 'roof') for (let j = 2; j >= 0; j--) for (const x of [-.3, 0, .3]) t.add(cyl(.19, .19, .06, 20), b, x + (j % 2 ? .08 : 0) - .03, .3 - j * .27, d / 2 + .05 - j * .012, { rx: 1.5 }); else if (/brick/.test(id)) for (const [x, y, w] of [[-.2, .24, .46], [.26, .24, .36], [-.28, -.04, .3], [.14, -.04, .5], [-.2, -.3, .46], [.26, -.3, .36]]) t.add(rbox(w - .05, .2, .06, .03), b, x, y, d / 2); else if (/wood/.test(id)) for (const y of [-.28, 0, .28]) t.add(rbox(.82, .22, .06, .03), b, 0, y, d / 2); else if (/plate|gilt|ruin/.test(id)) t.add(rbox(.56, .56, .08, .04), b, 0, 0, d / 2); else if (id === 'panel') { g.add(new Kit().add(rbox(.66, .66, .08, .06), hdr('#ffe2a0', 1.1), 0, 0, d / 2).mesh(M.glow)); } else if (/glass/.test(id)) t.add(rbox(.1, .6, .03, .01), b, -.14, .05, d / 2 + .01, { rz: -.6 }); else t.add(sph(.12, 14, 10), b, -.18, .16, d / 2, { sz: .3 }).add(sph(.08, 12, 8), b, .2, -.16, d / 2, { sz: .3 }); g.add(k.mesh(mat)); if (t.l.length) g.add(t.mesh(mat)); return g; }
   if (MAT[id]) { g.add(new Kit().add(sph(.34, 20, 14), MAT[id], -.1, .02, 0, { sy: .84, rz: .4 }).add(sph(.24, 16, 12), MAT[id], .28, -.14, .1, { sy: .85 }).add(sph(.17, 14, 10), MAT[id], -.02, -.26, .26).mesh(M.metal)); return g; }
   if (I?.kind === 'drill' || I?.kind === 'blade' || I?.kind === 'gun') { const q = heldModel(id); q.position.set(-.3, -.22, 0); q.scale.setScalar(1.55); q.rotation.z = .7; return group(q); }
@@ -151,6 +168,7 @@ export function itemModel(id) {
   if (bar) { const s = new THREE.Shape(); s.moveTo(-.26, -.13); s.lineTo(.26, -.13); s.lineTo(.18, .13); s.lineTo(-.18, .13); s.closePath(); for (const [x, y, z] of [[-.2, -.16, 0], [.28, -.16, .05], [.04, .16, .02]]) m.add(ext(s, .62, .035), bar, x * .9, y, z, { ry: .25 }); }
   else if (id === 'coal') { for (const [x, y, z, r] of [[-.16, -.08, 0, .28], [.2, -.1, .08, .23], [.02, .18, .02, .22]]) m.add(new THREE.IcosahedronGeometry(r, 0), '#3d394c', x, y, z, { rz: x * 4 }); }
   else if (id === 'fiber') { for (let i = 0; i < 9; i++) k.add(taper([[(i - 4) * .05, -.44, 0], [(i - 4) * .025, 0, .05 * (i % 2)], [(i - 4) * .09, .44, 0]], () => .035, 12, 8), ['#e0a850', '#c98a3c', '#f0c070'][i % 3]); k.add(new THREE.TorusGeometry(.15, .045, 10, 24), '#ff6240', 0, 0, .02, { rx: 1.57 }); }
+  else if (id === 'cog') { k.add(gearGeo(.42, 9, .15), '#ffbe2e', -.06, -.04, 0, { rz: .2 }).add(gearGeo(.24, 8, .08), '#ffe08a', .28, .3, .08); }
   else if (id === 'sap') { k.add(lathe([[0, .46], [.07, .28], [.24, .02], [.28, -.16], [.19, -.34], [0, -.4]], 26), '#ffab2e').add(sph(.07, 10, 8), '#fff0c0', -.1, -.05, .22); }
   else if (id === 'kit') { k.add(rbox(.9, .62, .5, .13), '#fffaf0').add(rbox(.3, .12, .2, .04), '#ff6240', 0, .38, 0); w.add(rbox(.4, .13, .06, .03), hdr('#ff4f4f', 1), 0, 0, .25).add(rbox(.13, .4, .06, .03), hdr('#ff4f4f', 1), 0, 0, .25); }
   else if (id === 'gel') k.add(lathe([[0, .46], [.2, .2], [.33, -.06], [.28, -.3], [0, -.4]], 26), '#8fe86a').add(sph(.07, 10, 8), '#eaffd8', -.1, .05, .26);

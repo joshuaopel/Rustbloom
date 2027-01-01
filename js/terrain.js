@@ -1,6 +1,6 @@
 // Turns tiles into soft, bevelled 3D ground. Each tile is split in four corners and every corner looks at its neighbours.
 import * as THREE from './three.js';
-import { W, H, A, B, TILES, WALLS, SEA } from './data.js';
+import { W, H, A, B, TILES, WALLS, SEA, thin } from './data.js';
 import { CH, CX, CY } from './world.js';
 import { U, patch } from './shade.js';
 export const ZF = 0, ZM = -1.2, ZB = -2.3;          // front of the ground, back of the walking lane, back of the walls
@@ -33,6 +33,8 @@ void ground(int id,vec2 p,vec2 cell,float topd,bool wall,inout vec3 al,inout flo
   else if(id==${A.SAND}){ float w=sin(p.y*9.+sin(p.x*1.3)*1.6+s.z*3.); al=mix(vec3(.86,.60,.27),vec3(.98,.78,.44),.5+.35*w+.3*(s.z-.5)); al*=.93+.12*s.w; n.y+=cos(p.y*9.+sin(p.x*1.3)*1.6+s.z*3.)*.22; n+=sn*.25; ro=.95; }
   else if(id==${A.ROOF}){ vec2 g=p*vec2(3.,3.); float rw=floor(g.y); g.x+=.5*mod(rw,2.); vec2 i=vec2(floor(g.x),rw),k=fract(g)-vec2(.5,0.); float h=h21(i+.7), sc=k.y-(.30-sqrt(max(0.,.25-k.x*k.x))*.62), lip=smoothstep(-.02,.05,sc); al=mix(vec3(.36,.06,.03),mix(vec3(.72,.16,.07),vec3(.92,.30,.14),h),lip); al*=mix(.45,1.,smoothstep(.0,.16,sc))*(1.-.3*smoothstep(.75,1.,k.y)); n+=vec2(k.x*1.2,.7-k.y*.9)*lip; ro=.45; }
   else if(id==${A.SBRICK}){ vec2 g=p*vec2(1.,2.); float rw=floor(g.y); g.x+=.5*mod(rw,2.); vec2 i=vec2(floor(g.x),rw),k=fract(g),e=min(k,1.-k)/vec2(1.,2.); float d=min(e.x,e.y),h=h21(i+.9),m=smoothstep(.015,.035,d); al=mix(vec3(.20,.18,.24),mix(vec3(.40,.36,.47),vec3(.56,.51,.62),h)*(.86+.28*s.z),m); vec2 dn=e.x<e.y?vec2(k.x<.5?-1.:1.,0.):vec2(0.,k.y<.5?-1.:1.); n+=dn*(1.-smoothstep(.03,.085,d))*m*.8+sn*.25; ro=mix(.95,.6,m); }
+  else if(id==29){ float l=fract(p.y*4.), e=min(f.y,1.-f.y); al=mix(vec3(.07,.16,.62),vec3(.15,.34,.95),step(.5,l)); me=.75; ro=.38; n.y+=(l<.5?.28:-.28)*smoothstep(.5,.3,abs(l-.5)); em+=vec3(.05,.25,1.1)*(1.-smoothstep(.02,.05,abs(f.y-.5))); }
+  else if(id==30){ float w=sin(p.y*7.-uTime*2.2+p.x*2.)*.5+.5; al=vec3(.85,.25,.80); ro=.1; em+=mix(vec3(.55,.08,.75),vec3(1.7,.55,1.5),w*w)*(.75+.25*sin(uTime*5.+p.y*20.)); n+=vec2(0.,cos(p.y*14.))*.2; }
   else { al=vec3(.5); }
   if(id==${A.SOIL}&&topd<.62){ float w=.26+.10*abs(sin(p.x*3.3))+.07*sin(p.x*7.7+cell.y), k=1.-smoothstep(w-.02,w+.02,topd); vec3 g=mix(vec3(.16,.46,.10),vec3(.50,.80,.16),.35+.65*s.z); if(wall) g=mix(vec3(.07,.34,.17),vec3(.20,.55,.22),s.z); al=mix(al*(.55+.45*smoothstep(w,w+.22,topd)),g,k); n=mix(n,sn*.5,k); ro=mix(ro,.68,k); }
   if((id==${A.DUST}||id==${A.CLAY})&&topd<.3){ float w=.13+.05*sin(p.x*2.6+1.); al=mix(al,mix(c,vec3(1.,.82,.62),.3),(1.-smoothstep(w-.03,w+.03,topd))*.75); }
@@ -64,14 +66,14 @@ class Buf { constructor() { this.p = []; this.n = []; this.t = []; this.i = []; 
 
 export function buildChunk(w, cx, cy) {
   const op = new Buf(), gl = new Buf();
-  const T = (x, y) => w.t(x, y), WA = (x, y) => w.wl(x, y);
+  const T = (x, y) => { const t = w.t(x, y); return thin(t) ? 0 : t; }, WA = (x, y) => w.wl(x, y);
   const layer = (wall) => {
     const get = wall ? WA : T, built = v => wall ? WALLS[v]?.built : TILES[v]?.built, clear = v => wall ? v === B.GLASS : v === A.GLASS, z0 = wall ? ZM : ZF, z1 = wall ? ZB : ZM, jc = new Map();
     const jit = (x, y) => { const k = y * 4096 + x; let j = jc.get(k); if (!j) { const q = [get(x, y), get(x - 1, y), get(x, y - 1), get(x - 1, y - 1)]; j = q.some(v => v && built(v)) ? [0, 0] : [(hash(x, y, 1 + wall) - .5) * .26, (hash(x, y, 3 + wall) - .5) * .13]; jc.set(k, j); } return j; };
     for (let y = cy * CH; y < (cy + 1) * CH; y++) for (let x = cx * CH; x < (cx + 1) * CH; x++) {
       const id = get(x, y); if (!id) continue; if (wall) { const t = T(x, y); if (t && !TILES[t].clear && T(x - 1, y) && T(x + 1, y) && T(x, y - 1) && T(x, y + 1)) continue; } // hidden behind solid ground
       const cl = clear(id), out = cl ? gl : op, sol = (a, b) => { const v = get(a, b); return v && (cl || !clear(v)); }, code = (wall ? look[id] + 32 : id), bt = built(id), bev = bt ? BEV.built : BEV.nat, r = bt ? .08 : .36;
-      const j00 = jit(x, y), j10 = jit(x + 1, y), j01 = jit(x, y + 1), j11 = jit(x + 1, y + 1), P = (u, v) => { const a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v; return [x + u + j00[0] * a + j10[0] * b + j01[0] * c + j11[0] * d, y + v + j00[1] * a + j10[1] * b + j01[1] * c + j11[1] * d]; };
+      const j00 = jit(x, y), j10 = jit(x + 1, y), j01 = jit(x, y + 1), j11 = jit(x + 1, y + 1), mid = wall && built(id) && (thin(w.t(x, y)) || w.objAt(x, y)?.k === 'door'), uL = mid && !WA(x - 1, y) && WA(x + 1, y) ? .5 : 0, uR = mid && !WA(x + 1, y) && WA(x - 1, y) ? .5 : 1, P = (u, v) => { u = uL + (uR - uL) * u; const a = (1 - u) * (1 - v), b = u * (1 - v), c = (1 - u) * v, d = u * v; return [x + u + j00[0] * a + j10[0] * b + j01[0] * c + j11[0] * d, y + v + j00[1] * a + j10[1] * b + j01[1] * c + j11[1] * d]; };
       const L = sol(x - 1, y), R = sol(x + 1, y), D = sol(x, y - 1), Up = sol(x, y + 1);
       const quad = (u0, v0, u1, v1) => { const q = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]].map(([u, v]) => { const p = P(u, v); return out.v(p[0], p[1], z0, 0, 0, 1, code); }); out.tri(q[0], q[1], q[2]); out.tri(q[0], q[2], q[3]); };
       if (L && R && D && Up && sol(x - 1, y - 1) && sol(x + 1, y - 1) && sol(x - 1, y + 1) && sol(x + 1, y + 1)) { quad(0, 0, 1, 1); continue; }
@@ -89,7 +91,11 @@ export function buildChunk(w, cx, cy) {
       }
     }
   };
-  layer(0); layer(1); return { op: op.c ? op.geo() : null, gl: gl.c ? gl.geo() : null };
+  layer(0); layer(1);
+  // thin walls: a slab through the middle of the tile, with a rail where it starts and ends
+  const box = (out, x0, x1, y0, y1, z0, z1, code, top, bot, c = .03) => { const q = (n, ...p) => { const v = p.map(a => out.v(a[0], a[1], a[2], n[0], n[1], n[2], code)); out.tri(v[0], v[1], v[2]); out.tri(v[0], v[2], v[3]); }, k = .7071; q([0, 0, 1], [x0 + c, y0, z0], [x1 - c, y0, z0], [x1 - c, y1, z0], [x0 + c, y1, z0]); q([-k, 0, k], [x0, y0, z0 - c], [x0 + c, y0, z0], [x0 + c, y1, z0], [x0, y1, z0 - c]); q([k, 0, k], [x1 - c, y0, z0], [x1, y0, z0 - c], [x1, y1, z0 - c], [x1 - c, y1, z0]); q([-1, 0, 0], [x0, y0, z1], [x0, y0, z0 - c], [x0, y1, z0 - c], [x0, y1, z1]); q([1, 0, 0], [x1, y0, z0 - c], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0 - c]); if (top) q([0, 1, 0], [x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]); if (bot) q([0, -1, 0], [x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1]); };
+  for (let y = cy * CH; y < (cy + 1) * CH; y++) for (let x = cx * CH; x < (cx + 1) * CH; x++) { const t = w.t(x, y); if (!thin(t)) continue; const D = TILES[t], up = w.t(x, y + 1), dn = w.t(x, y - 1), T1 = !thin(up), B1 = !thin(dn), g = D.look === A.GLASS, y0 = y + (B1 ? .09 : 0), y1 = y + (T1 ? .91 : 1);
+    if (g) { box(gl, x + .41, x + .59, y0, y1, -.06, ZM, D.look, 0, 0); box(op, x + .37, x + .63, y0, y1, -.02, -.1, D.trim, 0, 0); box(op, x + .37, x + .63, y0, y1, ZM + .1, ZM, D.trim, 0, 0); } else box(op, x + .36, x + .64, y0, y1, -.03, ZM, D.look, 0, 0); if (T1) box(op, x + .3, x + .7, y + .88, y + 1, -.005, ZM, D.trim, !up, 1, .04); if (B1) box(op, x + .3, x + .7, y, y + .12, -.005, ZM, D.trim, 1, !dn, .04); } return { op: op.c ? op.geo() : null, gl: gl.c ? gl.geo() : null };
 }
 export class Ground {
   constructor(scene) { this.g = new THREE.Group(); scene.add(this.g); this.m = new Map(); this.list = ''; }
@@ -97,7 +103,7 @@ export class Ground {
     this.tt = new THREE.DataTexture(this.td, W, H, THREE.RGBAIntegerFormat, THREE.UnsignedByteType); this.tt.internalFormat = 'RGBA8UI'; this.tt.minFilter = this.tt.magFilter = THREE.NearestFilter; this.st = new THREE.DataTexture(this.sd, W, H, THREE.RedFormat); this.st.minFilter = this.st.magFilter = THREE.LinearFilter; U.uTiles.value = this.tt; U.uSol.value = this.st; }
   drop(c) { for (const k of ['a', 'b']) if (c[k]) { this.g.remove(c[k]); c[k].geometry.dispose(); } }
   sync(x0, y0, x1, y1, budget) { // build what the camera can see; returns true when the visible set changed
-    const w = this.w; if (w.tex) { const { td, sd } = this; for (let i = 0, p = 0; i < sd.length; i++, p += 4) { const t = w.tile[i]; td[p] = t; td[p + 1] = w.wall[i]; sd[i] = t && !TILES[t].clear ? 255 : 0; } this.tt.needsUpdate = this.st.needsUpdate = true; w.tex = false; }
+    const w = this.w; if (w.tex) { const { td, sd } = this; for (let i = 0, p = 0; i < sd.length; i++, p += 4) { const t = w.tile[i]; td[p] = thin(t) ? 0 : t; td[p + 1] = w.wall[i]; sd[i] = t && !TILES[t].clear && !thin(t) ? 255 : 0; } this.tt.needsUpdate = this.st.needsUpdate = true; w.tex = false; }
     const a = Math.max(0, x0 >> 4), b = Math.min(CX - 1, x1 >> 4), c = Math.max(0, y0 >> 4), d = Math.min(CY - 1, y1 >> 4); let ch = false, n = 0; const vis = new Set();
     for (let y = c; y <= d; y++) for (let x = a; x <= b; x++) { const k = y * CX + x; vis.add(k); let e = this.m.get(k); if (e && !w.dirty.has(k)) { if (!e.on) { e.on = true; for (const q of ['a', 'b']) if (e[q]) e[q].visible = true; ch = true; } continue; } if (n >= budget && !(e && n < budget + 2)) continue; n++; w.dirty.delete(k); if (e) this.drop(e); const g = buildChunk(w, x, y); e = { on: true }; if (g.op) { e.a = new THREE.Mesh(g.op, groundMat); e.a.castShadow = e.a.receiveShadow = true; this.g.add(e.a); } if (g.gl) { e.b = new THREE.Mesh(g.gl, glassMat); e.b.renderOrder = 6; this.g.add(e.b); } this.m.set(k, e); ch = true; }
     for (const [k, e] of this.m) if (!vis.has(k) && e.on) { e.on = false; for (const q of ['a', 'b']) if (e[q]) e[q].visible = false; ch = true; }

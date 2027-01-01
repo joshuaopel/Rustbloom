@@ -1,6 +1,6 @@
 // Everything countable: ground, walls, objects, items and recipes. Balance numbers live here.
 export const W = 512, H = 224, SEA = 150;           // world size in tiles, and the average ground height
-export const A = { AIR: 0, DUST: 1, SOIL: 2, ROCK: 3, DEEP: 4, ICE: 5, COPPER: 6, IRON: 7, COBALT: 8, GOLD: 9, PRISM: 10, CORE: 11, PLATE: 12, BRICK: 13, WOOD: 14, GLASS: 15, GILT: 16, PANEL: 17, RUIN: 18, CLAY: 19, SAND: 20, COAL: 21, ROOF: 22, SBRICK: 23 };
+export const A = { AIR: 0, DUST: 1, SOIL: 2, ROCK: 3, DEEP: 4, ICE: 5, COPPER: 6, IRON: 7, COBALT: 8, GOLD: 9, PRISM: 10, CORE: 11, PLATE: 12, BRICK: 13, WOOD: 14, GLASS: 15, GILT: 16, PANEL: 17, RUIN: 18, CLAY: 19, SAND: 20, COAL: 21, ROOF: 22, SBRICK: 23, WWOOD: 24, WSTONE: 25, WBRICK: 26, WGLASS: 27, WIRON: 28, WCOB: 29, WPRISM: 30 };
 // hard: seconds to dig with power 1. tier: drill level needed. built: crisp edges, no organic wobble.
 export const TILES = [
   null,
@@ -27,6 +27,14 @@ export const TILES = [
   { name: 'Coal', hard: .8, tier: 0, drop: 'coal', ore: 5, puff: '#4a4658' },
   { name: 'Roof tiles', hard: .4, tier: 0, drop: 'roof', built: 1, puff: '#e0603c' },
   { name: 'Stone brick', hard: .6, tier: 0, drop: 'sbrick', built: 1, puff: '#a79fb8' },
+  // Thin walls: a slab down the middle of the tile. look: which surface to draw. str: how much beating it takes from creatures.
+  { name: 'Wood wall', hard: .4, tier: 0, drop: 'wwood', built: 1, thin: 1, look: 14, trim: 14, str: 40, puff: '#c98d57' },
+  { name: 'Stone wall', hard: .8, tier: 0, drop: 'wstone', built: 1, thin: 1, look: 23, trim: 23, str: 100, puff: '#a79fb8' },
+  { name: 'Brick wall', hard: .9, tier: 0, drop: 'wbrick', built: 1, thin: 1, look: 13, trim: 23, str: 150, puff: '#d98a6a' },
+  { name: 'Glass wall', hard: .25, tier: 0, drop: 'wglass', built: 1, thin: 1, clear: 1, look: 15, trim: 12, str: 25, puff: '#d5fbff' },
+  { name: 'Iron wall', hard: 1.2, tier: 0, drop: 'wiron', built: 1, thin: 1, look: 12, trim: 12, str: 300, puff: '#dfe6f5' },
+  { name: 'Cobalt wall', hard: 1.8, tier: 0, drop: 'wcob', built: 1, thin: 1, look: 29, trim: 12, str: 550, puff: '#5f8cff' },
+  { name: 'Prism barrier', hard: 2.4, tier: 0, drop: 'wprism', built: 1, thin: 1, look: 30, trim: 12, str: 900, light: [.6, .22, .7], puff: '#ff8cf0' },
 ];
 export const natural = t => t > 0 && (t < 12 || t === A.CLAY || t === A.SAND || t === A.COAL), ground = t => t === A.DUST || t === A.SOIL || t === A.SAND || t === A.CLAY;
 export const B = { NONE: 0, DUST: 1, SOIL: 2, ROCK: 3, DEEP: 4, ICE: 5, PLATE: 6, BRICK: 7, WOOD: 8, GLASS: 9, RUIN: 10, STONE: 11 };
@@ -38,7 +46,7 @@ export const OBJ = {
   glow: { w: 1, h: 1, hard: .1, drop: 'glow', light: [.3, 1.25, 1.1], any: 1 },
   rose: { w: 1, h: 1, hard: .1, drop: 'rose', light: [1.35, .42, .95], any: 1 },
   platform: { w: 1, h: 1, hard: .15, drop: 'platform', any: 1 },
-  door: { w: 1, h: 2, hard: .4, drop: 'door' },
+  door: { w: 1, h: 2, hard: .4, drop: 'door', str: 70 },
   fab: { w: 2, h: 2, hard: .6, drop: 'fab', light: [.35, .65, .8] },
   bloom: { w: 2, h: 2, hard: .8, drop: 'bloom', light: [.45, 1.15, .5], r: 17 },
   world: { w: 3, h: 3, hard: 1.5, drop: 'world', light: [.8, 1.5, .7], r: 62 },
@@ -70,15 +78,16 @@ export const ITEMS = {
   dust: { n: 'Dust', kind: 'tile', t: A.DUST }, soil: { n: 'Living soil', kind: 'tile', t: A.SOIL }, rock: { n: 'Rock', kind: 'tile', t: A.ROCK }, ice: { n: 'Ice', kind: 'tile', t: A.ICE },
   brick: { n: 'Brick', kind: 'tile', t: A.BRICK }, plate: { n: 'Plating', kind: 'tile', t: A.PLATE }, wood: { n: 'Wood', kind: 'tile', t: A.WOOD }, glass: { n: 'Glass', kind: 'tile', t: A.GLASS },
   gilt: { n: 'Gilt block', kind: 'tile', t: A.GILT }, panel: { n: 'Light panel', kind: 'tile', t: A.PANEL }, ruin: { n: 'Ruin stone', kind: 'tile', t: A.RUIN },
-  clay: { n: 'Clay', kind: 'tile', t: A.CLAY }, sand: { n: 'Sand', kind: 'tile', t: A.SAND }, roof: { n: 'Roof tiles', kind: 'tile', t: A.ROOF }, sbrick: { n: 'Stone brick', kind: 'tile', t: A.SBRICK }, sbrickw: { n: 'Stone wall', kind: 'wall', t: B.STONE },
-  brickw: { n: 'Brick wall', kind: 'wall', t: B.BRICK }, platew: { n: 'Plate wall', kind: 'wall', t: B.PLATE }, woodw: { n: 'Wood wall', kind: 'wall', t: B.WOOD }, glassw: { n: 'Window', kind: 'wall', t: B.GLASS },
+  clay: { n: 'Clay', kind: 'tile', t: A.CLAY }, sand: { n: 'Sand', kind: 'tile', t: A.SAND }, roof: { n: 'Roof tiles', kind: 'tile', t: A.ROOF }, sbrick: { n: 'Stone brick', kind: 'tile', t: A.SBRICK }, sbrickw: { n: 'Stone backdrop', kind: 'wall', t: B.STONE },
+  wwood: { n: 'Wood wall', kind: 'tile', t: A.WWOOD }, wstone: { n: 'Stone wall', kind: 'tile', t: A.WSTONE }, wbrick: { n: 'Brick wall', kind: 'tile', t: A.WBRICK }, wglass: { n: 'Glass wall', kind: 'tile', t: A.WGLASS }, wiron: { n: 'Iron wall', kind: 'tile', t: A.WIRON }, wcob: { n: 'Cobalt wall', kind: 'tile', t: A.WCOB }, wprism: { n: 'Prism barrier', kind: 'tile', t: A.WPRISM },
+  brickw: { n: 'Brick backdrop', kind: 'wall', t: B.BRICK }, platew: { n: 'Plate backdrop', kind: 'wall', t: B.PLATE }, woodw: { n: 'Wood backdrop', kind: 'wall', t: B.WOOD }, glassw: { n: 'Window backdrop', kind: 'wall', t: B.GLASS },
   lamp: { n: 'Lamp', kind: 'obj', o: 'lamp' }, glow: { n: 'Glowcap lamp', kind: 'obj', o: 'glow' }, rose: { n: 'Rose lamp', kind: 'obj', o: 'rose' }, platform: { n: 'Girder', kind: 'obj', o: 'platform' }, door: { n: 'Door', kind: 'obj', o: 'door' },
   fab: { n: 'Fabricator', kind: 'obj', o: 'fab' }, bloom: { n: 'Bloom beacon', kind: 'obj', o: 'bloom' }, world: { n: 'Worldseed', kind: 'obj', o: 'world' }, pad: { n: 'Charge pad', kind: 'obj', o: 'pad' }, turret: { n: 'Turret', kind: 'obj', o: 'turret' },
   bench: { n: 'Workbench', kind: 'obj', o: 'bench' }, smelt: { n: 'Smelter', kind: 'obj', o: 'smelt' }, locker: { n: 'Locker', kind: 'obj', o: 'locker' }, table: { n: 'Table', kind: 'obj', o: 'table' }, chair: { n: 'Chair', kind: 'obj', o: 'chair' }, planter: { n: 'Planter', kind: 'obj', o: 'planter' },
   kit: { n: 'Repair kit', kind: 'use' }, lure: { n: 'Thumper', kind: 'use' },
   copper: { n: 'Copper ore', kind: 'mat' }, iron: { n: 'Iron ore', kind: 'mat' }, cobalt: { n: 'Cobalt ore', kind: 'mat' }, gold: { n: 'Gold ore', kind: 'mat' },
   bcopper: { n: 'Copper bar', kind: 'mat' }, biron: { n: 'Iron bar', kind: 'mat' }, bcobalt: { n: 'Cobalt bar', kind: 'mat' }, bgold: { n: 'Gold bar', kind: 'mat' }, coal: { n: 'Coal', kind: 'mat' }, fiber: { n: 'Fiber', kind: 'mat' }, sap: { n: 'Sap', kind: 'mat' }, scrap: { n: 'Scrap', kind: 'mat' }, prism: { n: 'Prism', kind: 'mat' },
-  gel: { n: 'Gloop gel', kind: 'mat' }, seed: { n: 'Seed pod', kind: 'obj', o: 'sapling' }, cap: { n: 'Glowcap', kind: 'mat' }, heart: { n: 'Wurm heart', kind: 'mat' },
+  gel: { n: 'Gloop gel', kind: 'mat' }, seed: { n: 'Seed pod', kind: 'obj', o: 'sapling' }, cap: { n: 'Glowcap', kind: 'mat' }, heart: { n: 'Wurm heart', kind: 'mat' }, cog: { n: 'Cogs', kind: 'mat' },
 };
 // Recipes: [result, count, cost, station, note]. Gear goes straight onto the robot. A Fabricator also works as a Workbench.
 export const STATION = { bench: 'Workbench', smelt: 'Smelter', fab: 'Fabricator' };
@@ -86,7 +95,8 @@ export const RECIPES = [
   ['bench', 1, { wood: 10 }, 0, 'The first step. Opens more recipes nearby'],
   ['lamp', 4, { wood: 1, coal: 1 }, 0, 'Lights a room and keeps creatures away'],
   ['lamp', 2, { wood: 1, sap: 1 }, 0, 'Made with sap when you have no coal'],
-  ['woodw', 4, { wood: 1 }, 0, 'Goes behind you'],
+  ['wwood', 4, { wood: 2 }, 0, 'Thin wall. Strength 40'],
+  ['woodw', 4, { wood: 1 }, 0, 'Goes behind you. Every home needs it'],
   ['platform', 3, { wood: 1 }, 0, 'Jump up through it'],
   ['door', 1, { wood: 6 }, 'bench', 'Opens for robots only'],
   ['smelt', 1, { rock: 20, wood: 4, coal: 2 }, 'bench', 'Turns ore, clay and sand into parts'],
@@ -95,6 +105,8 @@ export const RECIPES = [
   ['locker', 1, { wood: 8, scrap: 2 }, 'bench', 'Stores 21 stacks. Friends can use it too'],
   ['planter', 1, { clay: 3, fiber: 1 }, 'bench', 'A bit of green for indoors'],
   ['sbrick', 4, { rock: 3 }, 'bench', 'Solid and tidy'],
+  ['wstone', 4, { rock: 3 }, 'bench', 'Thin wall. Strength 100'],
+  ['wiron', 4, { biron: 1 }, 'bench', 'Thin wall. Strength 300'],
   ['sbrickw', 4, { rock: 1 }, 'bench', 'Goes behind you'],
   ['drill1', 1, { bcopper: 5, wood: 4 }, 'bench', 'Digs iron, gold and deep rock'],
   ['blade1', 1, { bcopper: 5, sap: 2 }, 'bench', '15 damage, close up'],
@@ -106,6 +118,8 @@ export const RECIPES = [
   ['bcobalt', 1, { cobalt: 3, coal: 1 }, 'smelt', 'Very hard and very blue'],
   ['biron', 1, { scrap: 5, coal: 1 }, 'smelt', 'Recycled from scrap'],
   ['brick', 4, { clay: 2 }, 'smelt', 'Warm and sturdy'],
+  ['wbrick', 4, { clay: 2, rock: 1 }, 'smelt', 'Thin wall. Strength 150'],
+  ['wglass', 4, { sand: 2 }, 'smelt', 'Thin wall. Strength 25, but lets light in'],
   ['brickw', 4, { clay: 1 }, 'smelt', 'Goes behind you'],
   ['roof', 4, { clay: 2 }, 'smelt', 'Red tiles for rooftops'],
   ['glass', 4, { sand: 3 }, 'smelt', 'Lets daylight in'],
@@ -122,6 +136,8 @@ export const RECIPES = [
   ['head', 1, [{ bcopper: 3, cap: 4 }, { bgold: 3, cap: 6 }], 'fab', 'See further in the dark'],
   ['plate', 6, { biron: 1 }, 'fab', 'Mirror-bright metal'],
   ['platew', 8, { biron: 1 }, 'fab', 'Goes behind you'],
+  ['wcob', 4, { bcobalt: 1 }, 'fab', 'Thin wall. Strength 550'],
+  ['wprism', 4, { prism: 2, bcobalt: 1 }, 'fab', 'Glowing wall. Strength 900'],
   ['panel', 4, { biron: 1, cap: 1 }, 'fab', 'A block that glows'],
   ['gilt', 4, { bgold: 1 }, 'fab', 'For showing off'],
   ['glow', 4, { cap: 1, wood: 1 }, 'bench', 'Cool teal light'],
@@ -131,8 +147,20 @@ export const RECIPES = [
   ['lure', 1, { gel: 10, bcobalt: 2, bgold: 2 }, 'fab', 'Calls the Wurm. Bring friends'],
   ['world', 1, { heart: 1, seed: 8, prism: 8 }, 'fab', 'Greens a whole region'],
 ];
-export const CATS = { Blocks: id => /tile|wall/.test(ITEMS[id]?.kind) || id === 'platform' || id === 'door', Furniture: id => ITEMS[id]?.kind === 'obj' && id !== 'platform' && id !== 'door', Gear: id => !!GEAR[id] || /drill|blade|gun|use/.test(ITEMS[id]?.kind), Bars: id => /^b(copper|iron|gold|cobalt)$/.test(id) };
-export const WALLOF = { wood: 'woodw', brick: 'brickw', sbrick: 'sbrickw', plate: 'platew', gilt: 'platew', roof: 'brickw', glass: 'glassw', panel: 'platew' };
+export const thin = t => !!TILES[t]?.thin;
+export const CATS = { Walls: id => ITEMS[id]?.kind === 'wall' || thin(ITEMS[id]?.t) && ITEMS[id].kind === 'tile' || id === 'door', Blocks: id => ITEMS[id]?.kind === 'tile' && !thin(ITEMS[id].t) || id === 'platform', Furniture: id => ITEMS[id]?.kind === 'obj' && id !== 'platform' && id !== 'door', Gear: id => !!GEAR[id] || /drill|blade|gun|use/.test(ITEMS[id]?.kind), Bars: id => /^b(copper|iron|gold|cobalt)$/.test(id) };
+export const WALLOF = { wood: 'woodw', brick: 'brickw', sbrick: 'sbrickw', plate: 'platew', gilt: 'platew', roof: 'brickw', glass: 'glassw', panel: 'platew', wwood: 'woodw', wstone: 'sbrickw', wbrick: 'brickw', wglass: 'glassw', wiron: 'platew', wcob: 'platew', wprism: 'platew' };
+export const BLOCKOF = { wwood: 'wood', wstone: 'sbrick', wbrick: 'brick', wglass: 'plate', wiron: 'plate', wcob: 'plate', wprism: 'plate' }; // floors and ceilings for rooms made of thin walls
+// What the Trader pays for one of each.
+export const VALUE = { wood: 1, fiber: 1, sap: 2, scrap: 2, gel: 2, cap: 2, seed: 3, clay: 1, coal: 1, copper: 1, iron: 2, gold: 4, cobalt: 5, prism: 9, bcopper: 4, biron: 7, bgold: 13, bcobalt: 16 };
+// Townsfolk. Each wants a home of their own. sells: [item, count, price].
+export const FOLK = {
+  trader: { n: 'Tuppence', role: 'Trader', need: 'a home with nobody in it', c: ['#f4e3c8', '#3b2f4f', '#ffd25a'], held: 'cog', buys: 1, sells: [['lamp', 5, 8], ['platform', 10, 6], ['kit', 1, 12], ['door', 1, 9], ['planter', 1, 10], ['wwood', 10, 8], ['glow', 4, 12], ['lure', 1, 120]], say: ['I buy almost anything you can dig up.', 'Lovely spot. Terrible weather.', 'Cogs first, questions later.'] },
+  mender: { n: 'Patch', role: 'Mender', need: 'a free home, and better hull plating or a second day', c: ['#ffffff', '#e0473f', '#8ff4ff'], held: 'kit', sells: [['kit', 2, 18], ['wstone', 10, 14], ['wiron', 10, 34], ['gel', 5, 14]], say: ['Hold still. This will not hurt.', 'I keep the walls around here in one piece.', 'You have sand in your gears again.'] },
+  gardener: { n: 'Fern', role: 'Gardener', need: 'a free home, and 8% of the surface alive', c: ['#cfe9a8', '#4c7a35', '#fff3a8'], held: 'seed', sells: [['seed', 2, 10], ['fiber', 5, 6], ['cap', 3, 9], ['planter', 1, 8], ['bloom', 1, 45]], say: ['Smell that? Neither can I. But soon.', 'A planet is just a very big pot.', 'I left you some seeds. Come back tomorrow for more.'] },
+  miner: { n: 'Dusty', role: 'Miner', need: 'a free home, and an Iron drill', c: ['#ffd34d', '#6b4a3b', '#8ff4ff'], held: 'drill1', sells: [['coal', 5, 8], ['copper', 5, 10], ['iron', 5, 16], ['gold', 5, 32], ['cobalt', 5, 48], ['glow', 4, 12]], say: ['The good stuff is always one layer down.', 'Mind the pink crystals. Worth a fortune.', 'I can hear the Wurm snoring some nights.'] },
+  builder: { n: 'Mortar', role: 'Builder', need: 'a free home, and three neighbors', c: ['#ffb35a', '#3a5d8f', '#ffffff'], held: 'brick', sells: [['sbrick', 20, 10], ['brick', 20, 14], ['roof', 20, 14], ['glass', 20, 16], ['wbrick', 10, 12], ['panel', 8, 18], ['gilt', 8, 34], ['wcob', 10, 60]], say: ['Measure twice, drill once.', 'Thin walls are fine. Thin excuses are not.', 'A roof is just a floor that gave up.'] },
+};
 export const GEAR = { hull: { n: 'Hull plating', max: 4 }, jet: { n: 'Jet tank', max: 3 }, head: { n: 'Headlamp', max: 2 } };
 export const OLD_GOALS = ['dig', 'cop', 'fab', 'd1', 'seed', 'bloom', 'd2', 'ten', 'd3', 'wurm', 'all'];
 export const GOALS = [
@@ -142,7 +170,8 @@ export const GOALS = [
   { id: 'coal', t: 'Find 2 coal, the black lumps', n: 2, f: g => g.count('coal') },
   { id: 'smelt', t: 'Craft a Smelter and place it', n: 1, key: 1, f: g => g.near('smelt') },
   { id: 'd1', t: 'Smelt copper for a Copper drill', n: 1, key: 1, f: g => g.count('drill1') },
-  { id: 'home', t: 'Build a home: walls, door, lamp, table, chair', n: 1, key: 1, f: g => g.home },
+  { id: 'home', t: 'Build a home: walls, backdrop, door, lamp, table, chair', n: 1, key: 1, f: g => g.home },
+  { id: 'folk', t: 'Wait for the Trader to move in', n: 1, key: 1, f: g => g.folk('trader') },
   { id: 'seed', t: 'Collect 2 seed pods', n: 2, f: g => g.count('seed') },
   { id: 'bloom', t: 'Place a Bloom beacon up top', n: 1, key: 1, f: g => g.near('bloom') },
   { id: 'fab', t: 'Craft a Fabricator and place it', n: 1, key: 1, f: g => g.near('fab') },

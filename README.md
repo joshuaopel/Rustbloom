@@ -37,7 +37,17 @@ Push these files to a repository, then choose **Settings > Pages > Deploy from a
 
 Chop rust trees for wood and sap, cut bushes and cactus for fiber, pick up scrap, and dig rock, clay, sand, coal and ore. A Workbench opens the first recipes, a Smelter turns ore into bars, clay into brick and sand into glass, and a Fabricator makes machines and gear.
 
-While you hold a block, four tools appear: **Tap** places one, **Line** drags out a floor or wall, **Room** drags out a whole room with a back wall and a door if you carry them, and **Take** removes things. A closed room with built walls behind it, a door, a light, a table and a chair counts as a home, where robots recharge fast.
+While you hold a block, four tools appear: **Tap** places one, **Line** drags out a floor or wall, **Room** drags out a whole room with a back wall and a door if you carry them, and **Take** removes things. There are two kinds of wall. **Backdrops** go behind you and close a room in visually. **Walls** are thin slabs that block robots, creatures and shots. Creatures pound on walls and doors to reach you, so material matters:
+
+| Wall | Glass | Wood | Stone | Brick | Iron | Cobalt | Prism |
+|---|---|---|---|---|---|---|---|
+| Strength | 25 | 40 | 100 | 150 | 300 | 550 | 900 |
+
+Damaged walls mend slowly, or quickly with a Mender in town. A closed room with a backdrop, a door, a light, a table and a chair counts as a home, where robots recharge fast.
+
+## Townsfolk
+
+Each free home can bring in a neighbor: a Trader first, then a Mender, Gardener, Miner and Builder as you progress. They trade in cogs, which creatures and chests drop and the Trader pays for your finds. The Town tab shows who is coming and what your room still needs.
 
 ## How co-op works
 
@@ -52,7 +62,7 @@ Some strict office or school networks block direct connections. For those, run y
 | `js/data.js` | Blocks, items, recipes, goals and balance numbers |
 | `js/worldgen.js` | Builds a planet from a seed |
 | `js/world.js` | Live tiles, water, objects, saving, and the light map |
-| `js/sim.js` | Physics, creatures, the Wurm, turrets and growth. Runs on the host |
+| `js/sim.js` | Physics, creatures, wall damage, townsfolk, the Wurm, turrets and growth. Runs on the host |
 | `js/net.js` | Hosting, joining and message transport |
 | `js/game.js` | Input, the local robot, digging, building, combat and menus |
 | `js/terrain.js` | Bevelled 3D ground and its PBR materials |
