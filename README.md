@@ -55,7 +55,11 @@ Each free home can bring in a neighbor: a Trader first, then a Mender, Gardener,
 
 ## How co-op works
 
-Player 1's browser runs the planet. Friends connect to it directly over WebRTC, and the free public PeerJS broker only introduces them. Up to 8 friends can join. The planet closes when the host leaves, and it is saved in the host's browser. Each player keeps their own robot and bag.
+Player 1's browser runs the planet. Friends connect to it directly over WebRTC, and the free public PeerJS broker only introduces them. Up to 8 friends can join. The planet closes when the host leaves. Each player keeps their own robot and bag.
+
+## Saved planets
+
+Planets save by themselves in the browser of whoever plays or hosts them, up to 12 at a time. Tap the planet's name on the title screen to switch, rename, delete or start another. Each planet keeps its own invite code, so friends can press **Rejoin** next time it is open. Clearing the browser's site data deletes saves, so use **Save a copy as a file** for planets you care about. **Open a saved file** brings one back, on any device.
 
 Some strict office or school networks block direct connections. For those, run your own broker and TURN server and pass them to `new Peer()` in `js/net.js`.
 
@@ -67,6 +71,7 @@ Some strict office or school networks block direct connections. For those, run y
 | `js/worldgen.js` | Builds a planet from a seed |
 | `js/world.js` | Live tiles, water, objects, saving, and the light map |
 | `js/sim.js` | Physics, creatures, wall damage, townsfolk, the Wurm, turrets and growth. Runs on the host |
+| `js/planets.js` | Saved planets, invite codes that last, and backup files |
 | `js/net.js` | Hosting, joining and message transport |
 | `js/game.js` | Input, the local robot, digging, building, combat and menus |
 | `js/terrain.js` | Bevelled 3D ground and its PBR materials |
