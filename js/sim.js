@@ -14,8 +14,10 @@ export function move(w, b, dt, hw, h, o = {}) {
     let nx = b.x + b.vx * q; if (!overlap(w, nx, b.y, hw, h, o.robot)) b.x = nx; else { const up = o.step && (b.vy <= .5) && !slab(w, nx, b.y, hw, h) && !overlap(w, nx, b.y + 1.02, hw, h, o.robot) && !overlap(w, b.x, b.y + 1.02, hw, h, o.robot) && (b.on || overlap(w, b.x, b.y - .12, hw, .1, o.robot)); if (up) { const y0 = b.y; b.y = Math.floor(b.y + .05) + 1.001; b.x = nx; b.stepped = (b.stepped || 0) + b.y - y0; if (b.vy < 0) b.vy = 0; r.ground = true; } else { r.wall = Math.sign(b.vx); b.x = b.vx > 0 ? Math.floor(b.x + hw + .0005) + 1 - hw - .0005 : Math.floor(b.x - hw - .0005) + hw + .0005; if (overlap(w, b.x, b.y, hw, h, o.robot)) b.x = nx - b.vx * q; b.vx = 0; } }
     const ny = b.y + b.vy * q; let hit = overlap(w, b.x, ny, hw, h, o.robot), pf = false;
     if (!hit && b.vy <= 0 && !o.drop) { const c = Math.floor(ny - .005); if (b.y >= c + .999) for (let i = Math.floor(b.x - hw); i <= Math.floor(b.x + hw); i++) { const p = w.objAt(i, c); if (p && p.k === 'platform' && ny <= c + 1) { pf = true; hit = true; b.y = c + 1; } } }
-    if (!hit) b.y = ny; else { if (b.vy < 0) { r.ground = true; if (!pf) b.y = Math.floor(b.y + .0005); if (overlap(w, b.x, b.y, hw, h, o.robot)) b.y += .001; r.hit = -b.vy; } else { r.roof = true; } b.vy = 0; }
+    if (!hit) b.y = ny; else { if (b.vy < 0) { r.ground = true; if (!pf) { const top = Math.floor(ny + .001) + 1; b.y = top < b.y + .02 ? top : Math.floor(b.y + .0005); } if (overlap(w, b.x, b.y, hw, h, o.robot)) b.y += .001; r.hit = -b.vy; } else { r.roof = true; } b.vy = 0; }
   }
+  // On very short frames a body can sink by less than the collision margin. Rest it on the surface instead of letting it slip in.
+  if (!r.ground && b.vy <= 0 && b.vy > -2) { const top = Math.round(b.y); if (Math.abs(b.y - top) < .004 && !overlap(w, b.x, top, hw, h, o.robot) && overlap(w, b.x, top - .01, hw, h, o.robot)) { r.ground = true; r.hit = -b.vy; b.y = top; b.vy = 0; } }
   return r;
 }
 const R = Math.random, pick = a => a[Math.floor(R() * a.length)];

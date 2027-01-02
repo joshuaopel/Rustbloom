@@ -74,10 +74,16 @@ function touchMode(on) { if (inp.touch === on) return; inp.touch = on; document.
 cv.addEventListener('pointerdown', e => {
   snd.wake(); if (mode !== 'play') return; if (ui.open) { ui.close(); return; } document.activeElement?.blur?.(); try { cv.setPointerCapture(e.pointerId); } catch { }
   if (e.pointerType === 'mouse') { touchMode(false); inp.ptr = [e.clientX, e.clientY]; if (e.button === 2) { ctxF ? $('talk').onclick() : ctxO ? interact() : pickTool(tool === 'take' ? 'one' : 'take'); return; } inp.use = inp.useP = inp.tap = true; return; } touchMode(true); const x = e.clientX, y = e.clientY, near = (id, k) => { const [a, b, r] = box($(id)); return Math.hypot(x - a, y - b) < r * k; };
-  if (near('jp', 1.3)) { tp.set(e.pointerId, { k: 'j' }); inp.jumpP = true; } else if (near('rp', 1.25)) { const [a, b] = box($('rp')); tp.set(e.pointerId, { k: 'r', a, b, x, y }); inp.useP = true; } else if (near('lp', 1.15) || (!building() && x < innerWidth * .46 && y > innerHeight - Math.min(330, innerHeight * .62))) { const [a, b] = near('lp', 1.35) ? box($('lp')) : [x, y]; tp.set(e.pointerId, { k: 'l', a, b, x, y }); } else { tp.set(e.pointerId, { k: 'w' }); inp.ptr = [x, y]; inp.useP = inp.tap = true; } sticks();
+  if (near('jp', 1.3)) { tp.set(e.pointerId, { k: 'j', x, y }); inp.jumpP = true; } else if (near('rp', 1.25)) { const [a, b] = box($('rp')); tp.set(e.pointerId, { k: 'r', a, b, x, y }); inp.useP = true; } else if (near('lp', 1.15) || (!building() && x < innerWidth * .46 && y > innerHeight - Math.min(330, innerHeight * .62))) { const [a, b] = near('lp', 1.35) ? box($('lp')) : [x, y]; tp.set(e.pointerId, { k: 'l', a, b, x, y }); } else { tp.set(e.pointerId, { k: 'w', x, y }); inp.ptr = [x, y]; inp.useP = inp.tap = true; } sticks();
 });
 cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { inp.ptr = [e.clientX, e.clientY]; if (!inp.touch) return; } const q = tp.get(e.pointerId); if (!q) return; q.x = e.clientX; q.y = e.clientY; if (q.k === 'w') inp.ptr = [q.x, q.y]; sticks(); });
-for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, e => { if (e.pointerType === 'mouse') { inp.use = false; return; } tp.delete(e.pointerId); sticks(); });
+for (const k of ['pointerup', 'pointercancel']) addEventListener(k, e => { if (e.pointerType === 'mouse') { inp.use = false; return; } if (tp.delete(e.pointerId)) sticks(); }, true);
+cv.addEventListener('lostpointercapture', e => { if (e.pointerType !== 'mouse' && tp.delete(e.pointerId)) sticks(); });
+// iOS can swallow a finger lift (system swipes, alerts, the magnifier). Compare with the fingers really on the glass and let go of any that left.
+function settle(e) { if (!tp.size) return; const left = [...e.touches]; let cut = false; for (const [id, q] of [...tp].reverse()) { let b = -1, d = 130; left.forEach((f, i) => { const r = Math.hypot(f.clientX - q.x, f.clientY - q.y); if (r < d) { d = r; b = i; } }); if (b < 0) { tp.delete(id); cut = true; } else left.splice(b, 1); } if (cut) sticks(); }
+for (const k of ['touchstart', 'touchend', 'touchcancel']) addEventListener(k, settle, { capture: true, passive: true });
+cv.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false });
+const letGo = () => { keys.clear(); inp.use = false; tp.clear(); sticks(); }; addEventListener('pagehide', letGo); document.addEventListener('visibilitychange', letGo);
 function sticks() { let L = null, R = null, J = false, Wd = false; for (const q of tp.values()) { if (q.k === 'l') L = q; if (q.k === 'r') R = q; if (q.k === 'j') J = true; if (q.k === 'w') Wd = true; } const kn = (id, q, m) => { const i = $(id).firstElementChild; if (!q) { i.style.transform = ''; return [0, 0]; } let x = q.x - q.a, y = q.y - q.b; const l = Math.hypot(x, y), k = l > m ? m / l : 1; x *= k; y *= k; i.style.transform = `translate(${x}px,${y}px)`; return [x / m, -y / m]; }; const l = kn('lp', L, 42), r = kn('rp', R, 38); inp.sx = Math.abs(l[0]) > .22 ? clamp(l[0] * 1.5, -1, 1) : 0; inp.sy = l[1]; inp.jt = J; $('jp').classList.toggle('on', J); inp.stick = R ? (Math.hypot(...r) > .3 ? Math.atan2(r[1], r[0]) : null) : undefined; if (inp.touch) inp.use = !!R || Wd; inp.world = Wd; }
 function readInput() {
   const k = c => keys.has(c), free = !ui.open && !me.dead; let mx = (k('KeyD') || k('ArrowRight') ? 1 : 0) - (k('KeyA') || k('ArrowLeft') ? 1 : 0); inp.mx = free ? mx || inp.sx || 0 : 0; inp.jump = free && (k('Space') || k('KeyW') || k('ArrowUp') || !!inp.jt); inp.down = free && (k('KeyS') || k('ArrowDown') || inp.sy < -.7);
@@ -266,7 +272,7 @@ function perf(dt) { if (cfg.q >= 0 || document.hidden || view.boot) return; ms +
 function simulate(dt) { if (sim) { sim.players.set('me', me); sim.tick(dt); if (frame % 9 === 0) cracked(sim.cracks()); } netTick(dt); }
 let prev = 0;
 function loop(now) {
-  requestAnimationFrame(loop); const raw = Math.min(.25, (now - prev) / 1000 || .016); prev = now; const dt = Math.min(.05, raw); t += dt; frame++; perf(raw); step(dt); draw(dt);
+  requestAnimationFrame(loop); const raw = clamp((now - prev) / 1000 || .016, .001, .25); prev = now; const dt = Math.min(.05, raw); t += dt; frame++; perf(raw); step(dt); draw(dt);
 }
 function step(dt) {
   if (mode === 'play') {
